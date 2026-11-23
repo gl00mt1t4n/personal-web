@@ -1,0 +1,100 @@
+{
+  "name": "gl00m",
+  "pitch": "I write C++, Rust and Python. Lately that's LLM inference on CPUs, packet processing and market making.",
+  "links": {
+    "GitHub": "https://github.com/gl00mt1t4n"
+  },
+  "about": [
+    "CS student at Purdue. I like problems where the abstraction has to be built by hand: a tokenizer with no libraries, a packet path that skips the kernel, a market maker that has to be right about its own inventory.",
+    "I also TA for the Boiler Blockchain course and keep an agent-maintained knowledge graph of everything I learn."
+  ],
+  "interests": [
+    {"name": "Guitar", "line": ""},
+    {"name": "Cubing", "line": "Speedcubing."},
+    {"name": "Trading", "line": "Market microstructure, market making, prediction markets. Shows up in my projects too."}
+  ],
+  "projects": [
+    {
+      "name": "nibble",
+      "year": 2026,
+      "status": "in progress",
+      "featured": true,
+      "blurb": "4-bit Llama inference on a CPU, written from scratch in C++20. Own GGUF loader, tokenizer, AVX2 kernels and thread pool. No ML or BLAS libraries.",
+      "metric": "output checked against PyTorch and llama.cpp",
+      "stack": ["C++20", "AVX2", "POSIX threads"],
+      "tags": ["systems", "ml"],
+      "links": {}
+    },
+    {
+      "name": "shunt",
+      "year": 2026,
+      "status": "in progress",
+      "featured": true,
+      "blurb": "Receives UDP market data through AF_XDP instead of the kernel's socket path, then tracks sequence gaps and book state in user space.",
+      "metric": "socket baseline: p50 123 µs, p99 264 µs at 50k pps",
+      "stack": ["C++", "eBPF/XDP", "AF_XDP", "libbpf"],
+      "tags": ["systems", "trading"],
+      "links": {}
+    },
+    {
+      "name": "Blindfold",
+      "year": 2026,
+      "status": "hackathon",
+      "featured": true,
+      "blurb": "Private x402 payments for AI agents. Blind-signed ecash backed by a USDC vault on Solana. Team project for the UBC 2026 hackathon.",
+      "stack": ["Solana", "x402", "Temporal"],
+      "tags": ["crypto", "hackathon"],
+      "links": {"GitHub": "https://github.com/brockbenton/blindfold"}
+    },
+    {
+      "name": "RFQ coordinator",
+      "year": 2026,
+      "status": "take-home",
+      "featured": true,
+      "blurb": "Server for a request-for-quote venue. Makers quote, the taker accepts or walks, and balances settle atomically.",
+      "stack": ["Rust", "tokio", "WebSockets", "ed25519"],
+      "tags": ["systems", "trading"],
+      "links": {}
+    },
+    {
+      "name": "algo-trading",
+      "year": 2026,
+      "status": "in progress",
+      "featured": true,
+      "blurb": "Market maker for daily BTC prediction contracts. Prices off Polymarket, quotes on Predict.fun.",
+      "stack": ["Python", "asyncio", "SQLite"],
+      "tags": ["trading"],
+      "links": {}
+    },
+    {
+      "name": "LoomKG",
+      "year": 2026,
+      "status": "shipped",
+      "featured": true,
+      "blurb": "Template for an Obsidian knowledge graph that an agent keeps up to date. The graph on this site is my copy of it.",
+      "stack": ["Obsidian", "Python"],
+      "tags": ["tools"],
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/loom-kg"}
+    },
+    {
+      "name": "apply-bot",
+      "year": 2026,
+      "status": "planned",
+      "featured": false,
+      "blurb": "Fills job applications on Greenhouse, Lever, Ashby and Workday in a background browser.",
+      "stack": ["Python", "browser automation"],
+      "tags": ["tools"],
+      "links": {}
+    },
+    {
+      "name": "personal-web",
+      "year": 2026,
+      "status": "in progress",
+      "featured": false,
+      "blurb": "This site. One JSON file and a Python script build every page, and the graph comes straight from my vault.",
+      "stack": ["Python", "d3"],
+      "tags": ["web"],
+      "links": {}
+    }
+  ]
+}
