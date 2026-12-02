@@ -13,12 +13,19 @@
     {"name": "Cubing", "line": "Speedcubing."},
     {"name": "Trading", "line": "Market microstructure, market making, prediction markets. Shows up in my projects too."}
   ],
+  "personal": {
+    "heading": "Outside of code",
+    "intro": "",
+    "belief": ""
+  },
   "projects": [
     {
+      "id": "nibble",
       "name": "nibble",
       "year": 2026,
       "status": "in progress",
       "featured": true,
+      "group": "current",
       "blurb": "4-bit Llama inference on a CPU, written from scratch in C++20. Own GGUF loader, tokenizer, AVX2 kernels and thread pool. No ML or BLAS libraries.",
       "metric": "output checked against PyTorch and llama.cpp",
       "stack": ["C++20", "AVX2", "POSIX threads"],
@@ -26,10 +33,12 @@
       "links": {}
     },
     {
+      "id": "shunt",
       "name": "shunt",
       "year": 2026,
       "status": "in progress",
       "featured": true,
+      "group": "current",
       "blurb": "Receives UDP market data through AF_XDP instead of the kernel's socket path, then tracks sequence gaps and book state in user space.",
       "metric": "socket baseline: p50 123 µs, p99 264 µs at 50k pps",
       "stack": ["C++", "eBPF/XDP", "AF_XDP", "libbpf"],
@@ -37,60 +46,72 @@
       "links": {}
     },
     {
+      "id": "blindfold",
       "name": "Blindfold",
       "year": 2026,
       "status": "hackathon",
       "featured": true,
+      "group": "current",
       "blurb": "Private x402 payments for AI agents. Blind-signed ecash backed by a USDC vault on Solana. Team project for the UBC 2026 hackathon.",
       "stack": ["Solana", "x402", "Temporal"],
       "tags": ["crypto", "hackathon"],
       "links": {"GitHub": "https://github.com/brockbenton/blindfold"}
     },
     {
+      "id": "rfq-coordinator",
       "name": "RFQ coordinator",
       "year": 2026,
       "status": "take-home",
       "featured": true,
+      "group": "current",
       "blurb": "Server for a request-for-quote venue. Makers quote, the taker accepts or walks, and balances settle atomically.",
       "stack": ["Rust", "tokio", "WebSockets", "ed25519"],
       "tags": ["systems", "trading"],
       "links": {}
     },
     {
+      "id": "algo-trading",
       "name": "algo-trading",
       "year": 2026,
       "status": "in progress",
       "featured": true,
+      "group": "current",
       "blurb": "Market maker for daily BTC prediction contracts. Prices off Polymarket, quotes on Predict.fun.",
       "stack": ["Python", "asyncio", "SQLite"],
       "tags": ["trading"],
       "links": {}
     },
     {
+      "id": "loomkg",
       "name": "LoomKG",
       "year": 2026,
       "status": "shipped",
       "featured": true,
+      "group": "current",
       "blurb": "Template for an Obsidian knowledge graph that an agent keeps up to date. The graph on this site is my copy of it.",
       "stack": ["Obsidian", "Python"],
       "tags": ["tools"],
       "links": {"GitHub": "https://github.com/gl00mt1t4n/loom-kg"}
     },
     {
+      "id": "apply-bot",
       "name": "apply-bot",
       "year": 2026,
       "status": "planned",
       "featured": false,
+      "group": "archive",
       "blurb": "Fills job applications on Greenhouse, Lever, Ashby and Workday in a background browser.",
       "stack": ["Python", "browser automation"],
       "tags": ["tools"],
       "links": {}
     },
     {
+      "id": "personal-web",
       "name": "personal-web",
       "year": 2026,
       "status": "in progress",
       "featured": false,
+      "group": "current",
       "blurb": "This site. One JSON file and a Python script build every page, and the graph comes straight from my vault.",
       "stack": ["Python", "d3"],
       "tags": ["web"],

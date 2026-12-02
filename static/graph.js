@@ -1,4 +1,4 @@
-// Renders graph.json into every <canvas data-graph>. "preview" ignores the wheel so the page still scrolls.
+// Renders graph.json into every <canvas data-graph>. "preview" leaves wheel and touch to the page so it still scrolls.
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 
 const COLORS = {
@@ -17,11 +17,12 @@ for (const el of document.querySelectorAll("[data-legend]")) {
   el.innerHTML = Object.entries(COLORS).map(([d, c]) => `<span><i style="background:${c}"></i>${d}</span>`).join("");
 }
 for (const canvas of document.querySelectorAll("canvas[data-graph]")) draw(canvas, structuredClone(data));
+for (const el of document.querySelectorAll("[data-graph-fallback]")) el.hidden = true;
 
 function draw(canvas, { nodes, links }) {
   const ctx = canvas.getContext("2d");
   const full = canvas.dataset.graph === "full";
-  let w = 0, h = 0, t = d3.zoomIdentity, hover = null;
+  let w = 0, h = 0, t = d3.zoomIdentity, hover = null, dragging = false;
 
   const near = nodes.map(() => new Set());
   for (const { source: s, target: d } of links) { near[s].add(nodes[d]); near[d].add(nodes[s]); }
@@ -66,31 +67,46 @@ function draw(canvas, { nodes, links }) {
       ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 2 * Math.PI); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.font = `${11 / t.k}px "IBM Plex Mono", monospace`;
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#e6e3dc";
-    for (const n of nodes) {
-      const show = lit ? n === hover : n.r * t.k > 11;
-      if (show) ctx.fillText(n.title, n.x, n.y - n.r - 4 / t.k);
+    if (hover) {
+      ctx.font = `${11 / t.k}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e8e4da";
+      ctx.fillText(hover.title, hover.x, hover.y - hover.r - 4 / t.k);
     }
     ctx.restore();
   }
 
   const world = ([px, py]) => [(px - w / 2 - t.x) / t.k, (py - h / 2 - t.y) / t.k];
-  const find = (p) => { const [x, y] = world(p); return sim.find(x, y, 10 / t.k); };
+  // Hit target: at least 10 CSS px on screen at any zoom, or the drawn node when that is bigger.
+  const find = (p) => {
+    const [x, y] = world(p);
+    const n = sim.find(x, y);
+    return n && Math.hypot(n.x - x, n.y - y) <= Math.max(10 / t.k, n.r) ? n : null;
+  };
+  const point = (ev) => {
+    const n = find(d3.pointer(ev, canvas));
+    if (n !== hover) { hover = n; render(); }
+    canvas.style.cursor = n ? "grab" : "default";
+  };
 
   d3.select(canvas)
     .call(d3.drag().container(canvas)
       .subject((ev) => find([ev.x, ev.y]))
-      .on("start", (ev) => { if (!ev.active) sim.alphaTarget(0.3).restart(); ev.subject.fx = ev.subject.x; ev.subject.fy = ev.subject.y; })
-      .on("drag", (ev) => { [ev.subject.fx, ev.subject.fy] = world(d3.pointer(ev.sourceEvent, canvas)); })
-      .on("end", (ev) => { if (!ev.active) sim.alphaTarget(0); ev.subject.fx = ev.subject.fy = null; }))
+      .on("start", (ev) => {
+        if (!ev.active) sim.alphaTarget(0.3).restart();
+        ev.subject.fx = ev.subject.x; ev.subject.fy = ev.subject.y;
+        dragging = true; hover = ev.subject; canvas.style.cursor = "grabbing";
+      })
+      // Pointer deltas in screen px, scaled into world space; works for mouse and touch alike.
+      .on("drag", (ev) => { ev.subject.fx += ev.dx / t.k; ev.subject.fy += ev.dy / t.k; })
+      .on("end", (ev) => {
+        if (!ev.active) sim.alphaTarget(0);
+        ev.subject.fx = ev.subject.fy = null;
+        dragging = false; point(ev.sourceEvent);
+      }))
     .call(d3.zoom().scaleExtent([0.3, 8])
-      .filter((ev) => (full || ev.type !== "wheel") && !ev.button)
+      .filter((ev) => (full || (ev.type !== "wheel" && !ev.type.startsWith("touch"))) && !ev.button)
       .on("zoom", (ev) => { t = ev.transform; render(); }))
-    .on("pointermove", (ev) => {
-      const n = find(d3.pointer(ev, canvas));
-      if (n !== hover) { hover = n; canvas.style.cursor = n ? "grab" : "default"; render(); }
-    })
-    .on("pointerleave", () => { hover = null; render(); });
+    .on("pointermove", (ev) => { if (!dragging) point(ev); })
+    .on("pointerleave", () => { if (!dragging) { hover = null; canvas.style.cursor = "default"; render(); } });
 }
