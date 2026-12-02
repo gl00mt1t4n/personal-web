@@ -7,16 +7,12 @@ canvas.setAttribute("aria-hidden", "true");
 document.body.prepend(canvas);
 const ctx = canvas.getContext("2d");
 let w = 0, h = 0, time = 0;
-const ptr = { x: -1e4, y: -1e4, vx: 0, vy: 0, t: 0, in: false };
+const ptr = { x: -1e4, y: -1e4, in: false };
 const clicks = []; // {x, y, t}
 addEventListener("pointermove", (ev) => {
-  if (ptr.in && ptr.t) {
-    const el = Math.max(4, ev.timeStamp - ptr.t) / 1000;
-    ptr.vx += ((ev.clientX - ptr.x) / el - ptr.vx) * 0.6; ptr.vy += ((ev.clientY - ptr.y) / el - ptr.vy) * 0.6;
-  }
-  Object.assign(ptr, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp, in: true });
+  ptr.x = ev.clientX; ptr.y = ev.clientY; ptr.in = true;
 }, { passive: true });
-document.addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) { ptr.in = false; ptr.t = 0; } });
+document.addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) ptr.in = false; });
 addEventListener("pointerdown", (ev) => {
   if (still || ev.target.closest("a, button, input")) return;
   clicks.push({ x: ev.clientX, y: ev.clientY, t: time }); if (clicks.length > 4) clicks.shift();
@@ -34,10 +30,10 @@ const wave = (x, y) => {
 const grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
 
 // ---- ShapeGrid: drifting outlined squares; cells under the cursor light up and leave a trail ----
-function shapeGrid({ cell = 52, drift = 6, dim = 1 } = {}) {
+function shapeGrid() {
+  const cell = 52, drift = 6;
   const heat = new Map();
   return {
-    build() {},
     draw(dt) {
       const off = (time * drift) % cell;
       ctx.lineWidth = 1;
@@ -47,9 +43,9 @@ function shapeGrid({ cell = 52, drift = 6, dim = 1 } = {}) {
         const hit = Math.max(near(cx, cy, 130) * 0.7, wave(cx, cy) * 0.5);
         const hv = Math.max(hit, (heat.get(key) || 0) * Math.exp(-dt / 0.6)); // trail decays over ~0.6s
         if (hv > 0.005) heat.set(key, hv); else heat.delete(key);
-        ctx.strokeStyle = grey(255, (0.03 + hv * 0.16) * dim);
+        ctx.strokeStyle = grey(255, 0.03 + hv * 0.16);
         ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
-        if (hv > 0.02) { ctx.fillStyle = grey(255, hv * 0.02 * dim); ctx.fillRect(x, y, cell, cell); }
+        if (hv > 0.02) { ctx.fillStyle = grey(255, hv * 0.02); ctx.fillRect(x, y, cell, cell); }
       }
     },
   };
@@ -57,7 +53,8 @@ function shapeGrid({ cell = 52, drift = 6, dim = 1 } = {}) {
 
 // ---- Antigravity: loose floating motes drawn toward the cursor into an uneven, drifting orbit ----
 // Each mote has its own orbit radius and speed, so the gathering looks like a swarm rather than a drawn ring.
-function antigravity({ count = 360, capture = 240 } = {}) {
+function antigravity() {
+  const count = 360, capture = 240;
   let ps = [];
   return {
     build() {
@@ -95,14 +92,13 @@ function antigravity({ count = 360, capture = 240 } = {}) {
   };
 }
 
-const layers = (...ls) => ({ build: () => ls.forEach((l) => l.build()), draw: (dt) => ls.forEach((l) => l.draw(dt)) });
 
 // Background: drifting shape grid + antigravity ring around the cursor.
-const scene = layers(shapeGrid(), antigravity());
+const grid = shapeGrid(), motes = antigravity();
 const resize = () => {
   const dpr = devicePixelRatio || 1;
   w = innerWidth; h = innerHeight; canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  scene.build();
+  motes.build();
 };
 addEventListener("resize", resize);
 resize();
@@ -110,7 +106,7 @@ let last = performance.now();
 (function loop(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now; time += dt;
   ctx.clearRect(0, 0, w, h);
-  scene.draw(dt);
+  grid.draw(dt); motes.draw(dt);
   requestAnimationFrame(loop);
 })(last);
 

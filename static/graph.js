@@ -1,4 +1,4 @@
-// Renders graph.json into every <canvas data-graph>. "preview" leaves wheel and touch to the page so it still scrolls.
+// Renders graph.json on the full graph page.
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 
 const COLORS = {
@@ -16,12 +16,11 @@ const data = await (await fetch("graph.json")).json();
 for (const el of document.querySelectorAll("[data-legend]")) {
   el.innerHTML = Object.entries(COLORS).map(([d, c]) => `<span><i style="background:${c}"></i>${d}</span>`).join("");
 }
-for (const canvas of document.querySelectorAll("canvas[data-graph]")) draw(canvas, structuredClone(data));
+for (const canvas of document.querySelectorAll("canvas[data-graph]")) draw(canvas, data);
 for (const el of document.querySelectorAll("[data-graph-fallback]")) el.hidden = true;
 
 function draw(canvas, { nodes, links }) {
   const ctx = canvas.getContext("2d");
-  const full = canvas.dataset.graph === "full";
   let w = 0, h = 0, t = d3.zoomIdentity, hover = null, dragging = false;
 
   const near = nodes.map(() => new Set());
@@ -105,7 +104,7 @@ function draw(canvas, { nodes, links }) {
         dragging = false; point(ev.sourceEvent);
       }))
     .call(d3.zoom().scaleExtent([0.3, 8])
-      .filter((ev) => (full || (ev.type !== "wheel" && !ev.type.startsWith("touch"))) && !ev.button)
+      .filter((ev) => !ev.button)
       .on("zoom", (ev) => { t = ev.transform; render(); }))
     .on("pointermove", (ev) => { if (!dragging) point(ev); })
     .on("pointerleave", () => { if (!dragging) { hover = null; canvas.style.cursor = "default"; render(); } });
