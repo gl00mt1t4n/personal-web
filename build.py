@@ -174,10 +174,8 @@ def main() -> None:
     name = site["name"]
     (DIST / "index.html").write_text(page(name, "index.html", home, ("fx.js",)))
     (DIST / "projects.html").write_text(page(f"Projects · {name}", "projects.html", directory, ("directory.js", "fx.js")))
-    (DIST / "graph.html").write_text(page(f"Graph · {name}", "graph.html", graph_page, ("graph.js",)))
+    (DIST / "graph.html").write_text(page(f"Graph · {name}", "graph.html", graph_page, ("fx.js", "graph.js")))
     (DIST / "about.html").write_text(page(f"About · {name}", "about.html", about, ("fx.js",)))
-    # ponytail: throwaway effects lab, unlinked; delete with static/lab.js once an effect is chosen.
-    (DIST / "lab.html").write_text(page(f"Lab · {name}", "", home, ("lab.js",)))
     print(f"built {DIST} ({graph_stats(graph)})")
 
 

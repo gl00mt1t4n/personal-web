@@ -1,137 +1,137 @@
-// Site effects, after React Bits (MIT + Commons Clause, David Haz), rewritten as plain JS / 2D canvas:
-// ShapeGrid + Antigravity background, SpotlightCard glow on projects, DecryptedText on the name.
+// Site-wide wind-blown Life. C toggles colour; R rerolls the hue offset.
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const canvas = Object.assign(document.createElement("canvas"), { className: "bg" });
 canvas.setAttribute("aria-hidden", "true");
 document.body.prepend(canvas);
 const ctx = canvas.getContext("2d");
-let w = 0, h = 0, time = 0;
+let w = 0, h = 0, time = 0, colour = true, hueOffset = Math.random() * 360;
 const ptr = { x: -1e4, y: -1e4, in: false };
-const clicks = []; // {x, y, t}
+let lastMove = -Infinity;
 addEventListener("pointermove", (ev) => {
-  ptr.x = ev.clientX; ptr.y = ev.clientY; ptr.in = true;
+  const x = ev.clientX, y = ev.clientY;
+  if (ptr.in && Math.hypot(x - ptr.x, y - ptr.y) > 1) {
+    effect.move(ptr.x, ptr.y, x, y);
+    lastMove = performance.now();
+  }
+  ptr.x = x; ptr.y = y; ptr.in = true;
 }, { passive: true });
 document.addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) ptr.in = false; });
-addEventListener("pointerdown", (ev) => {
-  if (still || ev.target.closest("a, button, input")) return;
-  clicks.push({ x: ev.clientX, y: ev.clientY, t: time }); if (clicks.length > 4) clicks.shift();
-});
-const near = (x, y, r) => (ptr.in ? smooth(1 - Math.hypot(x - ptr.x, y - ptr.y) / r) : 0);
-// Strength of the click wave passing (x, y) right now: a ring expanding at 700px/s, fading by 600px.
-const wave = (x, y) => {
-  let s = 0;
-  for (const c of clicks) {
-    const front = (time - c.t) * 700, d = Math.hypot(x - c.x, y - c.y);
-    if (front < 700) s = Math.max(s, Math.exp(-(((d - front) / 40) ** 2)) * (1 - front / 700));
-  }
-  return s;
+const near = (x, y, r) => (ptr.in && performance.now() - lastMove < 90 ? smooth(1 - Math.hypot(x - ptr.x, y - ptr.y) / r) : 0);
+// Shared palette: muted when colour is on, grey when off. a = alpha, l = lightness.
+const paint = (hue, a, l = 62) => (colour ? `hsla(${(hue + hueOffset) % 360},55%,${l}%,${a})` : `hsla(0,0%,${l + 8}%,${a})`);
+const fade = (alpha) => { ctx.fillStyle = `rgba(0,0,0,${alpha})`; ctx.fillRect(0, 0, w, h); };
+const noise = (x, y, t) => Math.sin(x * 0.004 + t * 0.2) + Math.sin(y * 0.005 - t * 0.15) + Math.sin((x + y) * 0.003 + t * 0.1);
+
+// Wind steers living cells around the cursor.
+const windAngle = (x, y) => {
+  let a = noise(x, y, time) * 1.6;
+  const n = near(x, y, 220);
+  if (n) a = a * (1 - n) + (Math.atan2(y - ptr.y, x - ptr.x) + Math.PI / 2) * n;
+  return a;
 };
-const grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
-
-// ---- ShapeGrid: drifting outlined squares; cells under the cursor light up and leave a trail ----
-function shapeGrid() {
-  const cell = 52, drift = 6;
-  const heat = new Map();
-  return {
-    draw(dt) {
-      const off = (time * drift) % cell;
-      ctx.lineWidth = 1;
-      for (let gy = -1; gy * cell < h + cell; gy++) for (let gx = -1; gx * cell < w + cell; gx++) {
-        const x = gx * cell + off, y = gy * cell + off, cx = x + cell / 2, cy = y + cell / 2;
-        const key = gx * 9973 + gy - Math.floor((time * drift) / cell) * 10000;
-        const hit = Math.max(near(cx, cy, 130) * 0.7, wave(cx, cy) * 0.5);
-        const hv = Math.max(hit, (heat.get(key) || 0) * Math.exp(-dt / 0.6)); // trail decays over ~0.6s
-        if (hv > 0.005) heat.set(key, hv); else heat.delete(key);
-        ctx.strokeStyle = grey(255, 0.03 + hv * 0.16);
-        ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
-        if (hv > 0.02) { ctx.fillStyle = grey(255, hv * 0.02); ctx.fillRect(x, y, cell, cell); }
-      }
-    },
-  };
-}
-
-// ---- Antigravity: loose floating motes drawn toward the cursor into an uneven, drifting orbit ----
-// Each mote has its own orbit radius and speed, so the gathering looks like a swarm rather than a drawn ring.
-function antigravity() {
-  const count = 360, capture = 240;
-  let ps = [];
-  return {
+// Life lives only along the cursor's travelled path; older parts cool faster while moving.
+function lifeBoard(S) {
+  const b = {
+    S, cols: 0, rows: 0, g: null, age: null, heat: null,
     build() {
-      ps = Array.from({ length: count }, () => {
-        const hx = Math.random() * w, hy = Math.random() * h;
-        return {
-          hx, hy, x: hx, y: hy, vx: 0, vy: 0, phase: Math.random() * 6.28,
-          slot: Math.random() * 6.2832, orbit: 45 + Math.random() * 90, spin: (Math.random() * 0.5 + 0.15) * (Math.random() < 0.5 ? -1 : 1),
-          pull: 0.35 + Math.random() * 0.5,
-        };
-      });
+      b.cols = Math.ceil(w / S); b.rows = Math.ceil(h / S); const n = b.cols * b.rows;
+      b.g = new Uint8Array(n); b.age = new Uint16Array(n); b.heat = new Float32Array(n);
+    },
+    stamp(x, y, rad, into, amount) {
+      const c0 = Math.floor(x / S), r0 = Math.floor(y / S);
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+        const c = c0 + dx, r = r0 + dy, d = Math.hypot(dx, dy) / rad; if (c < 0 || r < 0 || c >= b.cols || r >= b.rows || d > 1) continue;
+        const i = r * b.cols + c; into[i] = Math.max(into[i], amount * (1 - d * d));
+      }
+    },
+    warm(dt) {
+      const k = Math.exp(-dt / (ptr.in && performance.now() - lastMove < 90 ? 1.2 : 2.0));
+      for (let i = 0; i < b.heat.length; i++) b.heat[i] *= k;
+    },
+    mask(i) { return b.heat[i]; },
+    set(x, y) { const c = Math.floor(x / S), r = Math.floor(y / S); if (c >= 0 && r >= 0 && c < b.cols && r < b.rows) b.g[r * b.cols + c] = 1; },
+    seed(x, y) { for (let i = 0, n = 2 + (Math.random() < 0.5); i < n; i++) b.set(x + (Math.random() - 0.5) * 4 * S, y + (Math.random() - 0.5) * 4 * S); },
+    quiet(x, y) {
+      const c0 = Math.floor(x / S), r0 = Math.floor(y / S);
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const c = c0 + dx, r = r0 + dy;
+        if (c < 0 || r < 0 || c >= b.cols || r >= b.rows) continue;
+        const i = r * b.cols + c; b.g[i] = 0; b.heat[i] = 0; b.age[i] = 0;
+      }
+    },
+    step() {
+      const { cols, rows, g } = b, n = new Uint8Array(g.length);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const i = r * cols + c, m = b.mask(i);
+        if (m < 0.05 && !g[i]) continue;
+        let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) s += g[((r + dy + rows) % rows) * cols + ((c + dx + cols) % cols)];
+        n[i] = (s === 3 && m > 0.3) || (s === 2 && g[i] && m > 0.08) || (s === 3 && g[i] && m > 0.08) ? 1 : 0;
+        b.age[i] = n[i] ? b.age[i] + 1 : 0;
+      }
+      b.g = n;
+    },
+    drawCells(alpha) {
+      for (let i = 0; i < b.g.length; i++) if (b.g[i]) {
+        const x = (i % b.cols) * S, y = Math.floor(i / b.cols) * S, m = Math.min(1, b.mask(i) * 1.5);
+        ctx.fillStyle = paint(Math.min(b.age[i], 30) * 9, (alpha + 0.18 * m) * m, 55); ctx.fillRect(x + 2, y + 2, S - 4, S - 4);
+      }
+    },
+  };
+  return b;
+}
+
+// After each generation the board moves one cell downwind, so colonies drift and smear along the flow.
+function windBlownLife() {
+  const L = lifeBoard(11); let acc = 0;
+  return {
+    build() { L.build(); ctx.clearRect(0, 0, w, h); },
+    move(x0, y0, x1, y1) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (L.S * 1.25)));
+      for (let i = 0; i <= steps; i++) {
+        const x = x0 + (x1 - x0) * i / steps, y = y0 + (y1 - y0) * i / steps;
+        L.stamp(x, y, 4, L.heat, 1); L.seed(x, y);
+      }
     },
     draw(dt) {
-      ctx.lineCap = "round"; ctx.lineWidth = 1.2;
-      for (const p of ps) {
-        const homeX = p.hx + Math.sin(time * 0.17 + p.phase) * 18, homeY = p.hy + Math.cos(time * 0.13 + p.phase) * 18;
-        const n = near(homeX, homeY, capture) * p.pull; // never fully captured: motes only lean toward the cursor
-        let tx = homeX, ty = homeY;
-        if (n > 0) {
-          const a = p.slot + time * p.spin, r = p.orbit + Math.sin(time * 0.7 + p.phase) * 12;
-          tx = homeX + (ptr.x + Math.cos(a) * r - homeX) * n; ty = homeY + (ptr.y + Math.sin(a) * r - homeY) * n;
+      L.warm(dt); acc += dt;
+      if (acc > 0.12 && !still) {
+        acc = 0; L.step();
+        const { cols, rows, g } = L, moved = new Uint8Array(g.length), age = new Uint16Array(g.length);
+        for (let i = 0; i < g.length; i++) if (g[i]) {
+          const c = i % cols, r = Math.floor(i / cols), a = windAngle((c + 0.5) * L.S, (r + 0.5) * L.S);
+          const go = Math.random() < 0.5, nc = (c + (go ? Math.round(Math.cos(a)) : 0) + cols) % cols, nr = (r + (go ? Math.round(Math.sin(a)) : 0) + rows) % rows;
+          moved[nr * cols + nc] = 1; age[nr * cols + nc] = L.age[i];
         }
-        const pulse = wave(p.x, p.y);
-        if (pulse > 0.05) { const dx = p.x - ptr.x, dy = p.y - ptr.y, d = Math.hypot(dx, dy) || 1; p.vx += (dx / d) * pulse * 500 * dt; p.vy += (dy / d) * pulse * 500 * dt; }
-        p.vx += ((tx - p.x) * 14 - p.vx * 5) * dt; p.vy += ((ty - p.y) * 14 - p.vy * 5) * dt; // soft, floaty spring
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        if (still) { p.x = tx; p.y = ty; }
-        const lit = Math.max(n, pulse * 0.6), sp = Math.hypot(p.vx, p.vy);
-        const ang = sp > 1 ? Math.atan2(p.vy, p.vx) : p.phase, len = 0.6 + Math.min(3, sp * 0.02); // stretch with speed
-        ctx.strokeStyle = grey(Math.round(120 + 80 * lit), 0.08 + lit * 0.35);
-        ctx.beginPath(); ctx.moveTo(p.x - Math.cos(ang) * len, p.y - Math.sin(ang) * len);
-        ctx.lineTo(p.x + Math.cos(ang) * len, p.y + Math.sin(ang) * len); ctx.stroke();
+        L.g = moved; L.age = age;
       }
+      if (ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
+      fade(0.06); L.drawCells(0.09);
     },
   };
 }
 
-
-// Background: drifting shape grid + antigravity ring around the cursor.
-const grid = shapeGrid(), motes = antigravity();
+const effect = windBlownLife();
+const hint = Object.assign(document.createElement("p"), { className: "lab-hint" });
+document.body.append(hint);
+const label = () => { hint.textContent = `Wind-blown restricted Life · colour ${colour ? "on" : "off"}   (C colour · R new hue)`; };
 const resize = () => {
   const dpr = devicePixelRatio || 1;
-  w = innerWidth; h = innerHeight; canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  motes.build();
+  w = innerWidth; h = innerHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  effect.build();
 };
 addEventListener("resize", resize);
-resize();
+addEventListener("keydown", (ev) => {
+  if (ev.target.closest("input, textarea, select, [contenteditable]") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.key === "c") { colour = !colour; label(); }
+  else if (ev.key === "r") hueOffset = Math.random() * 360;
+});
+resize(); label();
 let last = performance.now();
 (function loop(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now; time += dt;
-  ctx.clearRect(0, 0, w, h);
-  grid.draw(dt); motes.draw(dt);
+  effect.draw(dt);
   requestAnimationFrame(loop);
 })(last);
-
-// ---- Spotlight: projects get a soft light that follows the cursor (styling lives in CSS). ----
-addEventListener("pointermove", (ev) => {
-  for (const el of document.querySelectorAll(".project")) {
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${ev.clientX - r.left}px`);
-    el.style.setProperty("--my", `${ev.clientY - r.top}px`);
-  }
-}, { passive: true });
-
-// ---- Decrypted text: the name scrambles and resolves on hover. ----
-for (const el of document.querySelectorAll("[data-decrypt]")) {
-  const text = el.textContent, pool = "abcdefghijklmnopqrstuvwxyz0123456789";
-  el.setAttribute("aria-label", text);
-  let timer = 0;
-  el.addEventListener("pointerenter", () => {
-    if (still || timer) return;
-    let step = 0;
-    timer = setInterval(() => {
-      step++;
-      const done = Math.floor(step / 3); // reveal one character every third tick, left to right
-      el.textContent = [...text].map((ch, i) => (i < done ? ch : pool[Math.floor(Math.random() * pool.length)])).join("");
-      if (done >= text.length) { clearInterval(timer); timer = 0; el.textContent = text; }
-    }, 40);
-  });
-}
