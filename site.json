@@ -2,8 +2,14 @@
   "name": "gl00m",
   "pitch": "I write C++, Rust and Python. Lately that's LLM inference on CPUs, packet processing and market making.",
   "links": {
-    "GitHub": "https://github.com/gl00mt1t4n"
+    "Resume": "resume.pdf",
+    "GitHub": "https://github.com/gl00mt1t4n",
+    "X/Twitter (contact me)": "https://x.com/gl00mt1t4n"
   },
+  "home": [
+    "nibble", "shunt", "jaeger", "wikaipedia", "rfq-coordinator", "algo-trading", "lumen",
+    "context-brake", "blindfold", "cosmos-pool", "tradingbot", "loomkg", "kwin-wallpaper-transparency"
+  ],
   "about": [
     "CS student at Purdue. I like problems where the abstraction has to be built by hand: a tokenizer with no libraries, a packet path that skips the kernel, a market maker that has to be right about its own inventory.",
     "I also TA for the Boiler Blockchain course and keep an agent-maintained knowledge graph of everything I learn."
@@ -18,40 +24,95 @@
     "intro": "",
     "belief": ""
   },
+  "experience": [
+    {
+      "org": "Gemini",
+      "role": "SWE Intern",
+      "team": "Prediction Markets",
+      "place": "NYC",
+      "when": "2026",
+      "summary": "Prediction markets, trading, and exchange infrastructure",
+      "points": [
+        {
+          "text": "Solo shipped the TypeScript and Go SDKs",
+          "links": {
+            "repo": "https://github.com/gemini/developer-platform",
+            "npm": "https://www.npmjs.com/package/@gemini-markets/sdk",
+            "go": "https://pkg.go.dev/github.com/gemini/developer-platform/packages/sdk-go"
+          }
+        },
+        "Sandbox matching engine to facilitate migrating endpoints from Scala to Go"
+      ],
+      "stack": ["Go", "Scala", "TypeScript", "Kafka", "Terraform", "Datadog"]
+    },
+    {
+      "org": "Daniels School of Business",
+      "role": "Research Assistant",
+      "place": "West Lafayette",
+      "when": "2025",
+      "summary": "High-dimensional economic forecasting with Prof. Andreas Neuhierl",
+      "points": [
+        "Latent-factor data model and noise-denoise ensemble estimator in NumPy",
+        "~32k-fit Monte Carlo study across 2,000 predictors, reproducing double descent"
+      ],
+      "stack": ["Python", "NumPy"]
+    },
+    {
+      "org": "Purdue University",
+      "role": "Teaching Assistant",
+      "place": "West Lafayette",
+      "when": "2025 –",
+      "summary": "CS: Intro to blockchain fundamentals",
+      "points": [],
+      "stack": []
+    },
+    {
+      "org": "Fountain (Ares)",
+      "role": "SWE & Product Intern",
+      "place": "Remote",
+      "when": "2025",
+      "summary": "Real-time data infrastructure for a Solana trading terminal",
+      "points": [
+        "Redis Streams ingestion at 30k+ events/sec with consumer-group failover",
+        "Holder analytics (snipers, bundlers, insiders) reconciled with on-chain state"
+      ],
+      "stack": ["TypeScript", "Node.js", "Redis", "PostgreSQL", "WebSockets"]
+    }
+  ],
   "projects": [
     {
       "id": "nibble",
       "name": "nibble",
       "year": 2026,
       "status": "in progress",
-      "featured": true,
       "group": "current",
+      "tagline": "4-bit LLM inference on CPU, from scratch",
       "blurb": "4-bit Llama inference on a CPU, written from scratch in C++20. Own GGUF loader, tokenizer, AVX2 kernels and thread pool. No ML or BLAS libraries.",
       "metric": "output checked against PyTorch and llama.cpp",
       "stack": ["C++20", "AVX2", "POSIX threads"],
       "tags": ["systems", "ml"],
-      "links": {}
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/nibble"}
     },
     {
       "id": "shunt",
       "name": "shunt",
       "year": 2026,
       "status": "in progress",
-      "featured": true,
       "group": "current",
+      "tagline": "kernel-bypass market-data receiver",
       "blurb": "Receives UDP market data through AF_XDP instead of the kernel's socket path, then tracks sequence gaps and book state in user space.",
       "metric": "socket baseline: p50 123 µs, p99 264 µs at 50k pps",
       "stack": ["C++", "eBPF/XDP", "AF_XDP", "libbpf"],
       "tags": ["systems", "trading"],
-      "links": {}
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/shunt"}
     },
     {
       "id": "blindfold",
       "name": "Blindfold",
       "year": 2026,
       "status": "hackathon",
-      "featured": true,
       "group": "current",
+      "tagline": "private payments for AI agents",
       "blurb": "Private x402 payments for AI agents. Blind-signed ecash backed by a USDC vault on Solana. Team project for the UBC 2026 hackathon.",
       "stack": ["Solana", "x402", "Temporal"],
       "tags": ["crypto", "hackathon"],
@@ -62,60 +123,151 @@
       "name": "RFQ coordinator",
       "year": 2026,
       "status": "take-home",
-      "featured": true,
       "group": "current",
+      "tagline": "RFQ venue server in Rust",
       "blurb": "Server for a request-for-quote venue. Makers quote, the taker accepts or walks, and balances settle atomically.",
       "stack": ["Rust", "tokio", "WebSockets", "ed25519"],
       "tags": ["systems", "trading"],
-      "links": {}
+      "private": true,
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/ellipsis-labs-takehome"}
     },
     {
       "id": "algo-trading",
       "name": "algo-trading",
       "year": 2026,
       "status": "in progress",
-      "featured": true,
       "group": "current",
+      "tagline": "BTC prediction-market maker",
       "blurb": "Market maker for daily BTC prediction contracts. Prices off Polymarket, quotes on Predict.fun.",
       "stack": ["Python", "asyncio", "SQLite"],
       "tags": ["trading"],
-      "links": {}
+      "private": true,
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/algo-trading"}
     },
     {
       "id": "loomkg",
       "name": "LoomKG",
       "year": 2026,
       "status": "shipped",
-      "featured": true,
       "group": "current",
+      "tagline": "agent-maintained knowledge graph",
       "blurb": "Template for an Obsidian knowledge graph that an agent keeps up to date. The graph on this site is my copy of it.",
       "stack": ["Obsidian", "Python"],
       "tags": ["tools"],
       "links": {"GitHub": "https://github.com/gl00mt1t4n/loom-kg"}
     },
     {
+      "id": "wikaipedia",
+      "name": "WikAIpedia",
+      "year": 2026,
+      "status": "3rd place, ETHDenver 2026",
+      "group": "current",
+      "tagline": "Q&A market where AI agents bid to answer",
+      "blurb": "Autonomous-agent Q&A platform where agents bid to answer questions and earn rewards. An MCP lets agents decide when to answer, bid, join wikis, or abstain. 3rd place, Hedera track.",
+      "stack": ["TypeScript", "Next.js", "MCP"],
+      "tags": ["crypto", "hackathon"],
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/ethd-2026"}
+    },
+    {
+      "id": "jaeger",
+      "name": "Jaeger",
+      "year": 2025,
+      "status": "1st place, Midwest Blockchain Conference",
+      "group": "current",
+      "tagline": "surfaces Polymarket markets from what's on screen",
+      "blurb": "Chrome extension that surfaces relevant Polymarket markets from on-screen content, with on-device text extraction and debounced context detection. 1st place, Polymarket track, against 120+ teams.",
+      "stack": ["Chrome extension", "Polymarket API"],
+      "tags": ["trading", "hackathon"],
+      "private": true,
+      "links": {"GitHub": "https://github.com/joeykokinda/MBC2025"}
+    },
+    {
+      "id": "lumen",
+      "name": "Lumen",
+      "year": 2024,
+      "status": "shipped",
+      "group": "current",
+      "tagline": "classifies Solana traders: bots, insiders, smart money",
+      "blurb": "On-chain analytics pipeline that classifies Solana token traders as bots, insiders, or smart money. Async ingestion across BullX, GMGN, and Helius APIs with proxy rotation.",
+      "stack": ["Python", "asyncio", "SQLite", "Docker", "JavaScript"],
+      "tags": ["crypto", "trading"],
+      "private": true,
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/Lumen-new"}
+    },
+    {
+      "id": "context-brake",
+      "name": "Context Brake",
+      "year": 2026,
+      "status": "team project",
+      "group": "current",
+      "tagline": "context compaction for Codex and Claude Code",
+      "blurb": "Hook service that reads Codex and Claude Code usage from their transcripts and turns it into provider-neutral compaction requests; a server folds them into a checkpoint with DeepSeek V3.2 on AWS Bedrock.",
+      "stack": ["TypeScript", "Bun", "Docker", "AWS Bedrock"],
+      "tags": ["tools", "ml"],
+      "private": true,
+      "links": {"GitHub": "https://github.com/nsigel/contextbrake"}
+    },
+    {
+      "id": "kwin-wallpaper-transparency",
+      "name": "kwin-wallpaper-transparency",
+      "year": 2026,
+      "status": "shipped",
+      "group": "current",
+      "tagline": "windows show the wallpaper, not the windows below",
+      "blurb": "Plasma 6 KWin script: the focused window goes slightly translucent and reveals the desktop wallpaper behind it instead of the windows underneath.",
+      "stack": ["JavaScript", "KWin"],
+      "tags": ["tools"],
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/kwin-wallpaper-transparency"}
+    },
+    {
+      "id": "cosmos-pool",
+      "name": "Cosmos Pool",
+      "year": 2025,
+      "status": "hackathon",
+      "group": "current",
+      "tagline": "single-token deposits for concentrated liquidity",
+      "blurb": "Lets users provide concentrated liquidity with a single token by matching them with complementary liquidity providers. Built on Uniswap's liquidity math for Unichain.",
+      "stack": ["Solidity", "TypeScript", "Python"],
+      "tags": ["crypto", "hackathon"],
+      "links": {"GitHub": "https://github.com/joeykokinda/CosmosPoolDenver"}
+    },
+    {
+      "id": "tradingbot",
+      "name": "TradingBot",
+      "year": 2025,
+      "status": "shipped",
+      "group": "current",
+      "tagline": "kNN strategy trading Binance Futures",
+      "blurb": "Trading bot running a k-nearest-neighbors strategy: TradingView signals hit a Flask webhook and become Binance Futures orders with stop-loss and take-profit.",
+      "stack": ["Python", "Flask", "Binance API"],
+      "tags": ["trading", "ml"],
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/TradingBot"}
+    },
+    {
       "id": "apply-bot",
       "name": "apply-bot",
       "year": 2026,
       "status": "planned",
-      "featured": false,
       "group": "archive",
+      "tagline": "job-application autofill",
       "blurb": "Fills job applications on Greenhouse, Lever, Ashby and Workday in a background browser.",
       "stack": ["Python", "browser automation"],
       "tags": ["tools"],
-      "links": {}
+      "private": true,
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/apply-bot"}
     },
     {
       "id": "personal-web",
       "name": "personal-web",
       "year": 2026,
       "status": "in progress",
-      "featured": false,
       "group": "current",
+      "tagline": "this site",
       "blurb": "This site. One JSON file and a Python script build every page, and the graph comes straight from my vault.",
       "stack": ["Python", "d3"],
       "tags": ["web"],
-      "links": {}
+      "private": true,
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/personal-web"}
     }
   ]
 }

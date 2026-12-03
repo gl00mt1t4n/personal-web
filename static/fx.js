@@ -8,6 +8,7 @@ const ctx = canvas.getContext("2d");
 let w = 0, h = 0, time = 0, colour = true, hueOffset = Math.random() * 360;
 const ptr = { x: -1e4, y: -1e4, in: false };
 let lastMove = -Infinity;
+const CELL = 11; // Life grid size in CSS px; text cutouts snap to it
 addEventListener("pointermove", (ev) => {
   const x = ev.clientX, y = ev.clientY;
   if (ptr.in && Math.hypot(x - ptr.x, y - ptr.y) > 1) {
@@ -20,7 +21,6 @@ document.addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) ptr.in 
 const near = (x, y, r) => (ptr.in && performance.now() - lastMove < 90 ? smooth(1 - Math.hypot(x - ptr.x, y - ptr.y) / r) : 0);
 // Shared palette: muted when colour is on, grey when off. a = alpha, l = lightness.
 const paint = (hue, a, l = 62) => (colour ? `hsla(${(hue + hueOffset) % 360},55%,${l}%,${a})` : `hsla(0,0%,${l + 8}%,${a})`);
-const fade = (alpha) => { ctx.fillStyle = `rgba(0,0,0,${alpha})`; ctx.fillRect(0, 0, w, h); };
 const noise = (x, y, t) => Math.sin(x * 0.004 + t * 0.2) + Math.sin(y * 0.005 - t * 0.15) + Math.sin((x + y) * 0.003 + t * 0.1);
 
 // Wind steers living cells around the cursor.
@@ -33,10 +33,11 @@ const windAngle = (x, y) => {
 // Life lives only along the cursor's travelled path; older parts cool faster while moving.
 function lifeBoard(S) {
   const b = {
-    S, cols: 0, rows: 0, g: null, age: null, heat: null,
+    S, cols: 0, rows: 0, g: null, age: null, heat: null, glow: null, hue: null,
     build() {
       b.cols = Math.ceil(w / S); b.rows = Math.ceil(h / S); const n = b.cols * b.rows;
       b.g = new Uint8Array(n); b.age = new Uint16Array(n); b.heat = new Float32Array(n);
+      b.glow = new Float32Array(n); b.hue = new Float32Array(n);
     },
     stamp(x, y, rad, into, amount) {
       const c0 = Math.floor(x / S), r0 = Math.floor(y / S);
@@ -71,10 +72,17 @@ function lifeBoard(S) {
       }
       b.g = n;
     },
-    drawCells(alpha) {
-      for (let i = 0; i < b.g.length; i++) if (b.g[i]) {
+    // Each square eases toward lit/unlit instead of popping: ~120ms in, ~250ms out, so hops read as short glides.
+    // A fading square keeps the hue it had while alive.
+    drawCells(alpha, dt) {
+      const kIn = 1 - Math.exp(-dt / 0.12), kOut = 1 - Math.exp(-dt / 0.25);
+      for (let i = 0; i < b.g.length; i++) {
+        const on = b.g[i], v = b.glow[i];
+        if (!on && v < 0.01) { b.glow[i] = 0; continue; }
+        if (on) b.hue[i] = Math.min(b.age[i], 30) * 9;
+        const glow = (b.glow[i] = v + ((on ? 1 : 0) - v) * (on ? kIn : kOut));
         const x = (i % b.cols) * S, y = Math.floor(i / b.cols) * S, m = Math.min(1, b.mask(i) * 1.5);
-        ctx.fillStyle = paint(Math.min(b.age[i], 30) * 9, (alpha + 0.18 * m) * m, 55); ctx.fillRect(x + 2, y + 2, S - 4, S - 4);
+        ctx.fillStyle = paint(b.hue[i], Math.min(1, (alpha + 0.55 * m) * m * glow), 55); ctx.fillRect(x + 2, y + 2, S - 4, S - 4);
       }
     },
   };
@@ -83,9 +91,24 @@ function lifeBoard(S) {
 
 // After each generation the board moves one cell downwind, so colonies drift and smear along the flow.
 function windBlownLife() {
-  const L = lifeBoard(11); let acc = 0;
+  const L = lifeBoard(CELL); let acc = 0;
   return {
     build() { L.build(); ctx.clearRect(0, 0, w, h); },
+    snapshot() {
+      const cells = [];
+      for (let i = 0; i < L.g.length; i++) {
+        if (L.g[i] || L.heat[i] > 0.001) cells.push([i % L.cols, Math.floor(i / L.cols), L.g[i], L.age[i], L.heat[i]]);
+      }
+      return { cells, acc };
+    },
+    restore({ cells, acc: elapsed }) {
+      L.build(); acc = elapsed;
+      for (const [c, r, alive, age, heat] of cells) {
+        if (c >= L.cols || r >= L.rows) continue;
+        const i = r * L.cols + c;
+        L.g[i] = alive; L.age[i] = age; L.heat[i] = heat; L.glow[i] = alive; L.hue[i] = Math.min(age, 30) * 9;
+      }
+    },
     move(x0, y0, x1, y1) {
       const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (L.S * 1.25)));
       for (let i = 0; i <= steps; i++) {
@@ -106,15 +129,12 @@ function windBlownLife() {
         L.g = moved; L.age = age;
       }
       if (ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
-      fade(0.06); L.drawCells(0.09);
+      ctx.clearRect(0, 0, w, h); L.drawCells(0.45, dt); // no afterimage: only live (and just-faded) squares are drawn
     },
   };
 }
 
 const effect = windBlownLife();
-const hint = Object.assign(document.createElement("p"), { className: "lab-hint" });
-document.body.append(hint);
-const label = () => { hint.textContent = `Wind-blown restricted Life · colour ${colour ? "on" : "off"}   (C colour · R new hue)`; };
 const resize = () => {
   const dpr = devicePixelRatio || 1;
   w = innerWidth; h = innerHeight;
@@ -123,15 +143,90 @@ const resize = () => {
   effect.build();
 };
 addEventListener("resize", resize);
+
+// Hard stop around text: cells and their afterimage are never drawn under a line of text, input, or button.
+// Cutouts snap outward to whole Life cells. Only drawing is affected; the simulation keeps running underneath.
+const PAD = 3;
+let holes = [], holesDirty = true;
+const markHoles = () => { holesDirty = true; };
+function measureHoles() {
+  const rects = [], range = document.createRange();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  });
+  for (let n; (n = walker.nextNode());) { range.selectNodeContents(n); rects.push(...range.getClientRects()); }
+  for (const el of document.querySelectorAll("input, button")) rects.push(el.getBoundingClientRect());
+  for (const ul of document.querySelectorAll(".points, .prose ul")) { // list bullets are markers, not text: block their gutter
+    const r = ul.getBoundingClientRect(), li = ul.firstElementChild?.getBoundingClientRect();
+    if (li) rects.push(new DOMRect(r.left, r.top, li.left - r.left, r.height));
+  }
+  holes = [];
+  for (const r of rects) {
+    if (!r.width || !r.height || r.bottom < 0 || r.top > h || r.right < 0 || r.left > w) continue;
+    const x = Math.floor((r.left - PAD) / CELL) * CELL, y = Math.floor((r.top - PAD) / CELL) * CELL;
+    holes.push([x, y, Math.ceil((r.right + PAD) / CELL) * CELL - x, Math.ceil((r.bottom + PAD) / CELL) * CELL - y]);
+  }
+}
+addEventListener("resize", markHoles);
+addEventListener("scroll", markHoles, { passive: true });
+new MutationObserver(markHoles).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
+document.fonts?.ready.then(markHoles);
 addEventListener("keydown", (ev) => {
   if (ev.target.closest("input, textarea, select, [contenteditable]") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  if (ev.key === "c") { colour = !colour; label(); }
+  if (ev.key === "c") colour = !colour;
   else if (ev.key === "r") hueOffset = Math.random() * 360;
 });
-resize(); label();
+// Session storage survives native page navigation without changing the site's routing.
+const memoryKey = "site-life-v1";
+let restoring = false;
+addEventListener("pagehide", () => {
+  try {
+    sessionStorage.setItem(memoryKey, JSON.stringify({
+      ...effect.snapshot(), time, colour, hueOffset, w, h,
+      image: canvas.toDataURL(),
+    }));
+  } catch (error) {
+    console.warn("Life trail could not be saved.", error);
+  }
+});
+async function restore() {
+  restoring = true;
+  try {
+    const raw = sessionStorage.getItem(memoryKey);
+    if (!raw) return;
+    sessionStorage.removeItem(memoryKey);
+    const saved = JSON.parse(raw);
+    if (![saved.time, saved.hueOffset, saved.acc, saved.w, saved.h].every(Number.isFinite)
+      || saved.w <= 0 || saved.h <= 0 || typeof saved.colour !== "boolean"
+      || typeof saved.image !== "string" || !saved.image.startsWith("data:image/png;base64,")
+      || !Array.isArray(saved.cells) || !saved.cells.every(cell => Array.isArray(cell) && cell.length === 5
+        && cell.every(Number.isFinite) && cell[0] >= 0 && cell[1] >= 0
+        && Number.isInteger(cell[0]) && Number.isInteger(cell[1])
+        && (cell[2] === 0 || cell[2] === 1) && cell[3] >= 0 && cell[4] >= 0)) return;
+    const image = new Image();
+    image.src = saved.image;
+    await image.decode();
+    effect.restore(saved);
+    time = saved.time; colour = saved.colour; hueOffset = saved.hueOffset;
+    ptr.in = false; lastMove = -Infinity;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(image, 0, 0, saved.w, saved.h);
+  } catch (error) {
+    console.warn("Life trail could not be restored.", error);
+  } finally {
+    restoring = false;
+  }
+}
+resize();
+await restore();
+addEventListener("pageshow", (ev) => { if (ev.persisted) restore(); });
 let last = performance.now();
 (function loop(now) {
-  const dt = Math.min(0.033, (now - last) / 1000); last = now; time += dt;
-  effect.draw(dt);
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (!restoring) {
+    time += dt; effect.draw(dt);
+    if (holesDirty) { holesDirty = false; measureHoles(); }
+    for (const [x, y, cw, ch] of holes) ctx.clearRect(x, y, cw, ch);
+  }
   requestAnimationFrame(loop);
 })(last);

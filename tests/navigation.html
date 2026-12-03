@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Life navigation check</title>
+<!-- Run python3 build.py, serve the repository root, then open tests/navigation.html. -->
+<p id="result">Running…</p>
+<iframe title="Site under test" width="1000" height="700"></iframe>
+<script type="module">
+const frame = document.querySelector('iframe');
+const key = 'site-life-v1';
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+const until = async (check, message) => {
+  for (let i = 0; i < 100; i++) { if (check()) return; await pause(50); }
+  throw new Error(message);
+};
+const doc = () => frame.contentDocument;
+const live = () => { // read the effect's live cells through its pagehide snapshot, then clear it
+  const win = frame.contentWindow;
+  win.dispatchEvent(new win.PageTransitionEvent('pagehide'));
+  const cells = JSON.parse(sessionStorage.getItem(key)).cells.filter(c => c[2]).length;
+  sessionStorage.removeItem(key);
+  return cells;
+};
+const seed = () => {
+  const win = frame.contentWindow;
+  for (let x = 100; x < 800; x += 8) win.dispatchEvent(new win.PointerEvent('pointermove', { clientX: x, clientY: 240 }));
+};
+
+try {
+  sessionStorage.removeItem(key);
+  await new Promise(resolve => { frame.onload = resolve; frame.src = '../dist/index.html'; });
+  await until(() => doc().querySelector('canvas.bg'), 'effect never started');
+  const canvas = doc().querySelector('canvas.bg');
+  let loads = 0;
+  frame.onload = () => loads++;
+
+  // [link to click, path the page should end on, page-specific check]
+  const hops = [
+    ['nav a[href$="projects.html"]', '/dist/projects.html', () => !doc().querySelector('[data-filters]').hidden],
+    ['a.project-link[href$="projects/nibble.html"]', '/dist/projects/nibble.html', () => doc().querySelector('.prose h1')?.textContent === 'nibble'],
+    ['nav a[href$="graph.html"]', '/dist/graph.html', () => doc().querySelector('[data-graph-fallback]')?.hidden],
+    ['nav a[href$="blog.html"]', '/dist/blog.html', () => doc().querySelector('main h1')?.textContent === 'Mini blog'],
+    ['nav a[href$="index.html"]', '/dist/index.html', () => doc().body.classList.contains('home')],
+  ];
+  for (const [selector, path, pageReady] of hops) {
+    seed();
+    await pause(80);
+    doc().querySelector(selector).click();
+    await until(() => frame.contentWindow.location.pathname === path && pageReady(), `never reached ${path}`);
+    assert(doc().querySelector('canvas.bg') === canvas, `canvas was recreated on ${path}`);
+    assert(live() > 0, `live cells lost on ${path}`);
+  }
+  assert(loads === 0, `${loads} full page load(s) happened during in-site navigation`);
+
+  // A hard reload still restores the trail from session storage.
+  seed();
+  await pause(80);
+  await new Promise(resolve => { frame.onload = resolve; frame.contentWindow.location.reload(); });
+  assert(doc().querySelector('canvas.bg') !== canvas, 'reload did not actually reload the page');
+  await until(() => doc().querySelector('canvas.bg') && !sessionStorage.getItem(key), 'reload never read the saved trail');
+  await until(() => live() > 0, 'live cells lost on hard reload');
+
+  document.querySelector('#result').textContent = 'PASS: five in-place page switches keep the same canvas and live cells; page scripts re-run; hard reload restores the trail.';
+} catch (error) {
+  document.querySelector('#result').textContent = `FAIL: ${error.message}`;
+  console.error(error);
+}
+</script>
