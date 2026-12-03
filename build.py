@@ -140,9 +140,10 @@ def entry(p: dict) -> str:
     metric = f'<li>{e(p["metric"])}</li>' if p.get("metric") else ""
     links = links_html({f"{label} (private)" if p.get("private") and label == "GitHub" else label: url for label, url in p["links"].items()})
     writeup_link = f'<a href="{project_href(p)}">Write-up</a>' if (WRITEUPS / f'{p["id"]}.md').is_file() else ""
+    award = f'<p class="project-award">{e(p["award"])}!</p>' if p.get("award") else ""
     return f"""<li class="project"{attrs}>
 <div class="project-heading"><h3>{e(p["name"])}</h3><span class="meta">{e(str(p["year"]))}</span><span class="project-links">{links} {writeup_link}</span></div>
-<p class="meta">{e(p["status"])}</p>
+{award}
 <ul class="points"><li>{e(p["blurb"])}</li>{metric}<li class="project-stack">{e(" · ".join(p["stack"]))}</li></ul>
 </li>"""
 
@@ -212,10 +213,9 @@ def main() -> None:
     if missing := [i for i in site["home"] if i not in by_id]:
         sys.exit(f"site.json: home lists unknown project ids {missing}")
     featured = [by_id[i] for i in site["home"]]
-    total = len(projects)
     home = f"""
 <section class="intro">
-<p>{e(site["pitch"])}</p>
+{markdown(site["pitch"])}
 </section>
 <div class="split">
 <section>
@@ -234,7 +234,6 @@ def main() -> None:
 <h1>Projects</h1>
 <div class="filters" data-filters hidden>
 <input id="directory-search" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" spellcheck="false">
-<p class="muted" aria-live="polite"><span id="directory-count">{total}</span> of {total}</p>
 </div>
 </section>
 <p class="muted" id="directory-empty" hidden>No projects match.</p>

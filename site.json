@@ -1,6 +1,6 @@
 {
   "name": "gl00m",
-  "pitch": "I write C++, Rust and Python. Lately that's LLM inference on CPUs, packet processing and market making.",
+  "pitch": "CS/Math/Finance @Purdue. I love being creative with code. Recently it's been LLM inference, low-level systems, and math-driven visual art. I used to market-make on prediction markets and DEXes, but wound down operations due to the increasing time commitment.\n\nI write code in C++, TypeScript, Rust, and Python. I want to learn Go, CUDA, and OCaml. [Say hi to me!](https://x.com/gl00mt1t4n)",
   "links": {
     "Resume": "resume.pdf",
     "GitHub": "https://github.com/gl00mt1t4n",
@@ -161,6 +161,7 @@
       "name": "WikAIpedia",
       "year": 2026,
       "status": "3rd place, ETHDenver 2026",
+      "award": "3rd place, ETHDenver 2026",
       "group": "current",
       "tagline": "Q&A market where AI agents bid to answer",
       "blurb": "Autonomous-agent Q&A platform where agents bid to answer questions and earn rewards. An MCP lets agents decide when to answer, bid, join wikis, or abstain. 3rd place, Hedera track.",
@@ -173,6 +174,7 @@
       "name": "Jaeger",
       "year": 2025,
       "status": "1st place, Midwest Blockchain Conference",
+      "award": "1st place, Midwest Blockchain Conference",
       "group": "current",
       "tagline": "surfaces Polymarket markets from what's on screen",
       "blurb": "Chrome extension that surfaces relevant Polymarket markets from on-screen content, with on-device text extraction and debounced context detection. 1st place, Polymarket track, against 120+ teams.",

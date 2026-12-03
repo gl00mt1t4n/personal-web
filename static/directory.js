@@ -2,7 +2,6 @@
 const filters = document.querySelector("[data-filters]");
 const search = document.getElementById("directory-search");
 const rows = [...document.querySelectorAll("[data-project-id]")];
-const count = document.getElementById("directory-count");
 const empty = document.getElementById("directory-empty");
 
 function apply() {
@@ -12,7 +11,6 @@ function apply() {
     row.hidden = !row.dataset.search.includes(q);
     if (!row.hidden) shown++;
   }
-  count.textContent = shown;
   empty.hidden = shown > 0;
 }
 
