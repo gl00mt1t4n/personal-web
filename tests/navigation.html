@@ -37,7 +37,7 @@ try {
   // [link to click, path the page should end on, page-specific check]
   const hops = [
     ['nav a[href$="projects.html"]', '/dist/projects.html', () => !doc().querySelector('[data-filters]').hidden],
-    ['a.project-link[href$="projects/nibble.html"]', '/dist/projects/nibble.html', () => doc().querySelector('.prose h1')?.textContent === 'nibble'],
+    ['.project-links a[href$="projects/nibble.html"]', '/dist/projects/nibble.html', () => doc().querySelector('.prose h1')?.textContent === 'nibble'],
     ['nav a[href$="graph.html"]', '/dist/graph.html', () => doc().querySelector('[data-graph-fallback]')?.hidden],
     ['nav a[href$="blog.html"]', '/dist/blog.html', () => doc().querySelector('main h1')?.textContent === 'Mini blog'],
     ['nav a[href$="index.html"]', '/dist/index.html', () => doc().body.classList.contains('home')],
@@ -47,6 +47,24 @@ try {
     await pause(80);
     doc().querySelector(selector).click();
     await until(() => frame.contentWindow.location.pathname === path && pageReady(), `never reached ${path}`);
+    if (path === '/dist/projects.html') {
+      const search = doc().querySelector('#directory-search');
+      const visible = () => [...doc().querySelectorAll('[data-project-id]:not([hidden])')];
+      const all = visible();
+      assert(all.every(row => {
+        const bullets = row.querySelectorAll('.points > li').length;
+        return bullets >= 2 && bullets <= 3;
+      }), 'projects need two or three bullets');
+      search.value = 'Rust';
+      search.dispatchEvent(new frame.contentWindow.Event('input'));
+      assert(visible().length === 1 && visible()[0].id === 'rfq-coordinator', 'Rust search did not isolate RFQ');
+      search.value = 'no-such-project-xyz';
+      search.dispatchEvent(new frame.contentWindow.Event('input'));
+      assert(!visible().length && !doc().querySelector('#directory-empty').hidden, 'empty search state failed');
+      search.value = '';
+      search.dispatchEvent(new frame.contentWindow.Event('input'));
+      assert(visible().length === all.length, 'clearing search did not restore all projects');
+    }
     assert(doc().querySelector('canvas.bg') === canvas, `canvas was recreated on ${path}`);
     assert(live() > 0, `live cells lost on ${path}`);
   }

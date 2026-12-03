@@ -42,14 +42,12 @@ p { margin: 0 0 .75rem; }
 /* Home is one screen. ponytail: overflow clips on short windows; revisit with the project-display redesign. */
 body.home { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 body.home main { flex: 1; min-height: 0; align-content: start; gap: 1.5rem; padding-block: .25rem 1rem; }
-.projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 2.25rem 3.5rem; margin-bottom: 1.5rem; }
 section > p, .interests { max-width: 44rem; }
 
 ul { list-style: none; margin: 0; padding: 0; }
 .project p { margin: .25rem 0 0; }
 .status { font-weight: 400; font-size: .875rem; margin-left: .35rem; }
 .meta { font-size: .875rem; }
-.archive h2 { color: var(--muted); }
 .interests { display: grid; gap: .4rem; }
 
 /* Home: Experience | Projects as hairline rows. */
@@ -99,18 +97,28 @@ ul { list-style: none; margin: 0; padding: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; color: var(--muted); font-size: .875rem; margin-top: .5rem; }
 .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
 
-.filters { display: grid; gap: .75rem; margin-top: 1rem; }
-#directory-search { font: inherit; color: var(--text); background: var(--panel); border: 1px solid #444; border-radius: 6px; padding: .55rem .75rem; max-width: 20rem; }
-.tagbar { display: flex; flex-wrap: wrap; gap: .4rem; }
-.tagbar button { font: inherit; font-size: .875rem; color: var(--muted); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: .3rem .8rem; min-height: 2.25rem; cursor: pointer; }
-.tagbar button:hover { color: var(--text); }
-.tagbar button[aria-pressed="true"] { color: var(--bg); background: var(--text); border-color: var(--text); }
+.directory-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.filters { display: flex; align-items: baseline; gap: 1rem; }
+.filters p { margin: 0; white-space: nowrap; }
+#directory-search { font: inherit; color: var(--text); background: transparent; border: 0; border-bottom: 1px solid #555; padding: .55rem 0; width: 100%; max-width: 20rem; min-width: 0; }
 
 footer { color: var(--muted); font-size: .875rem; padding-block: 2rem; border-top: 1px solid var(--rule); }
 
-.project {
-  margin: -1rem; padding: 1rem; border-radius: 10px;
-  background: rgb(8 8 8 / .72);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgb(255 255 255 / .08);
+/* Projects: two flat trees, with no card surfaces. Home's tree is unchanged. */
+.project-index { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4rem; border-top: 0; }
+.project-index > li { min-width: 0; padding: .25rem 0 1.75rem 1.5rem; }
+.project-index > li::before { top: 0; height: 1.25rem; }
+.project-index > li::after { top: 1.25rem; }
+.project-index > li:nth-last-child(-n+2 of :not([hidden]))::after { display: none; }
+.project-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .8rem; }
+.project-heading h3 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.project-index .meta, .project-links { font-size: 1rem; }
+.project-links { display: flex; flex-wrap: wrap; gap: .75rem; }
+.project-index .points { font-size: 1.0625rem; line-height: 1.55; margin-top: .5rem; }
+.project-index .points li + li { margin-top: .3rem; }
+.project-stack { color: var(--muted); }
+@media (max-width: 800px) {
+  .project-index { grid-template-columns: minmax(0, 1fr); }
+  .project-index > li:nth-last-child(2 of :not([hidden]))::after { display: block; }
+  .project-links a { display: inline-flex; align-items: center; min-height: 44px; }
 }

@@ -135,14 +135,15 @@ def entry(p: dict) -> str:
     words = " ".join([p["name"], p["status"], p["blurb"], *p["stack"], *p["tags"]]).lower().split()
     attrs = (
         f' id="{e(p["id"])}" data-project-id="{e(p["id"])}"'
-        f' data-tags="{e(" ".join(p["tags"]))}" data-search="{e(" ".join(words))}"'
+        f' data-search="{e(" ".join(words))}"'
     )
-    metric = f'<p class="meta">{e(p["metric"])}</p>' if p.get("metric") else ""
-    links = f'<p class="meta">{links_html(p["links"])}</p>' if p["links"] else ""
+    metric = f'<li>{e(p["metric"])}</li>' if p.get("metric") else ""
+    links = links_html({f"{label} (private)" if p.get("private") and label == "GitHub" else label: url for label, url in p["links"].items()})
+    writeup_link = f'<a href="{project_href(p)}">Write-up</a>' if (WRITEUPS / f'{p["id"]}.md').is_file() else ""
     return f"""<li class="project"{attrs}>
-<h3><a class="project-link" href="{project_href(p)}">{e(p["name"])}</a> <span class="status">{e(p["status"])}</span></h3>
-<p>{e(p["blurb"])}</p>{metric}
-<p class="meta">{e(", ".join(p["stack"]))}</p>{links}
+<div class="project-heading"><h3>{e(p["name"])}</h3><span class="meta">{e(str(p["year"]))}</span><span class="project-links">{links} {writeup_link}</span></div>
+<p class="meta">{e(p["status"])}</p>
+<ul class="points"><li>{e(p["blurb"])}</li>{metric}<li class="project-stack">{e(" · ".join(p["stack"]))}</li></ul>
 </li>"""
 
 
@@ -227,27 +228,17 @@ def main() -> None:
 </section>
 </div>"""
 
-    tags = sorted({t for p in projects for t in p["tags"]})
-    buttons = "".join(f'<button type="button" data-tag="{e(t)}" aria-pressed="false">{e(t)}</button>' for t in tags)
-    groups = ""
-    for g in GROUPS:
-        members = [p for p in projects if p["group"] == g]
-        if members:
-            title = "" if g == "current" else "<h2>Archive</h2>"
-            groups += f"""
-<section class="group {g}" id="{g}" data-section="{g}">{title}
-<ul class="projects">{"".join(entry(p) for p in members)}</ul>
-</section>"""
+    ordered = [p for g in GROUPS for p in projects if p["group"] == g]
     directory = f"""
-<section>
+<section class="directory-heading">
 <h1>Projects</h1>
 <div class="filters" data-filters hidden>
-<input id="directory-search" type="search" placeholder="Search" aria-label="Search projects" autocomplete="off" spellcheck="false">
-<div class="tagbar" role="group" aria-label="Filter by tag"><button type="button" data-tag="" aria-pressed="true">all</button>{buttons}</div>
+<input id="directory-search" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" spellcheck="false">
 <p class="muted" aria-live="polite"><span id="directory-count">{total}</span> of {total}</p>
 </div>
 </section>
-<p class="muted" id="directory-empty" hidden>No projects match.</p>{groups}"""
+<p class="muted" id="directory-empty" hidden>No projects match.</p>
+<ul class="tree project-index">{"".join(entry(p) for p in ordered)}</ul>"""
 
     graph_page = f"""
 <section>
