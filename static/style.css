@@ -77,13 +77,12 @@ ul { list-style: none; margin: 0; padding: 0; }
 .project-link { text-decoration: none; }
 .project-link:hover { text-decoration: underline; }
 
-/* Mini blog: topic tree on the left (sticky, scrolls on its own), the chosen post on the right. */
-.blog { display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: 4rem; align-items: start; }
-.blog-tree { position: sticky; top: 6rem; max-height: calc(100dvh - 8rem); overflow-y: auto; }
-.tree .tree { border-top: 0; padding-top: .25rem; }
-.blog-tree a { color: var(--muted); text-decoration: none; }
-.blog-tree a:hover, .blog-tree a[aria-current] { color: var(--text); }
-.post { scroll-margin-top: 7rem; } /* clear the sticky header */
+/* Mini blog: the title list and the viewer each scroll on their own inside one screen (body.fit). */
+.blog { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: 3rem; margin-top: 1.5rem; }
+.blog > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+.blog-list a { color: var(--muted); text-decoration: none; }
+.blog-list a:hover, .blog-list a[aria-current] { color: var(--text); }
+.viewer { border-left: 1px solid var(--rule); padding-left: 3rem; }
 .post > h2:first-child { margin-top: 0; }
 
 /* Project write-up pages (projects/<id>.html). */
@@ -144,6 +143,10 @@ footer { color: var(--muted); font-size: .875rem; padding-block: 2rem; border-to
   .intro p { max-width: none; }
   .xp-sub, .row-head { flex-wrap: wrap; gap: 0 1rem; }
   .xp-sub .stack { white-space: normal; }
+  /* Phones: the blog page scrolls normally; titles stack above the viewer, and a tapped post scrolls into view. */
+  body.fit:has(.blog) { height: auto; overflow: visible; }
   .blog { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-  .blog-tree { position: static; max-height: none; }
+  .blog > * { overflow: visible; }
+  .viewer { border-left: 0; padding-left: 0; }
+  .post { scroll-margin-top: 7rem; } /* clear the sticky header */
 }

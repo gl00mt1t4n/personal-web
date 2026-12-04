@@ -1,16 +1,21 @@
-// Mini blog: show the post named in the URL hash, else the first. Without JS every post shows.
+// Mini blog: the viewer stays empty until a title is hovered or clicked. Clicking also puts the post in the URL
+// (blog.html#<id>) so it can be shared; Back/Forward follow it. Without JS every post shows.
 const posts = [...document.querySelectorAll(".post")];
-const links = [...document.querySelectorAll(".blog-tree a")];
-const show = () => {
-  const post = posts.find((p) => p.id === decodeURIComponent(location.hash.slice(1))) ?? posts[0];
-  for (const p of posts) p.hidden = p !== post;
-  for (const a of links) a.ariaCurrent = a.hash.slice(1) === post.id ? "page" : null;
-  return post;
+const links = [...document.querySelectorAll(".blog-list a")];
+const show = (id) => {
+  for (const p of posts) p.hidden = p.id !== id;
+  for (const a of links) a.ariaCurrent = a.hash.slice(1) === id ? "page" : null;
 };
-// Assigned, not added: nav.js re-runs this script on every visit. Hidden posts can't be scrolled to, so scroll after showing.
+for (const a of links) {
+  const id = a.hash.slice(1);
+  a.addEventListener("mouseenter", () => show(id));
+  a.addEventListener("click", () => show(id)); // the hash may already be this post after hovering another
+}
+const fromHash = () => decodeURIComponent(location.hash.slice(1));
+// Assigned, not added: nav.js re-runs this script on every visit.
 onhashchange = () => {
-  if (posts[0].isConnected) show().scrollIntoView();
-  else onhashchange = null; // the blog was swapped out
+  if (!posts[0]?.isConnected) return (onhashchange = null); // the blog was swapped out
+  show(fromHash());
+  document.getElementById(fromHash())?.scrollIntoView({ block: "nearest" });
 };
-if (location.hash) onhashchange();
-else show();
+show(fromHash());

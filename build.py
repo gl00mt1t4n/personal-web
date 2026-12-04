@@ -27,7 +27,7 @@ V = int(time.time())  # cache-buster so browsers fetch fresh CSS/JS after each b
 site = json.loads((ROOT / "site.json").read_text())
 NAV = [("Home", "index.html"), ("Projects", "projects.html"), ("Graph", "graph.html"), ("Mini blog", "blog.html")]
 WRITEUPS = ROOT / "projects"  # projects/<id>.md -> dist/projects/<id>.html
-POSTS = ROOT / "posts"  # posts/<Topic>/<Title>.md -> entries on the Mini blog
+POSTS = ROOT / "posts"  # posts/<Title>.md -> one entry on the Mini blog
 GROUPS = ("current", "archive")
 FALLBACK = '<p class="fallback" data-graph-fallback>The graph needs JavaScript.</p>'
 
@@ -66,7 +66,8 @@ def page(title: str, current: str, body: str, scripts: tuple[str, ...] = (), roo
     brand = f'<a class="brand" href="{root}index.html"{" aria-current=page" if home else ""}>{e(site["name"])}</a>'
     if home:  # the name is the page heading on home, with profile links beside it
         brand = f'<div class="brand-row"><h1>{brand}</h1><span class="brand-links">{links_html(site["links"])}</span></div>'
-    footer = "" if home or current == "graph.html" else f'<footer>{e(site["name"])}, 2026</footer>'
+    fit = current in ("graph.html", "blog.html")  # one screen; the page's own panels scroll
+    footer = "" if home or fit else f'<footer>{e(site["name"])}, 2026</footer>'
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -75,7 +76,7 @@ def page(title: str, current: str, body: str, scripts: tuple[str, ...] = (), roo
 <title>{e(title)}</title>
 <link rel="stylesheet" href="{root}style.css?v={V}">
 </head>
-<body{' class="home"' if home else ' class="fit"' if current == "graph.html" else ""}>
+<body{' class="home"' if home else ' class="fit"' if fit else ""}>
 <header class="top">{brand}<nav aria-label="primary">{nav}</nav></header>
 <main>{body}</main>
 {footer}
@@ -183,22 +184,16 @@ def slug(text: str) -> str:
 
 
 def blog() -> str:
-    """posts/<Topic>/<Title>.md: folders are the tree's topics, files its posts. blog.js shows one post at a time."""
-    topics = [(d.name, sorted(d.glob("*.md"))) for d in sorted(POSTS.iterdir()) if d.is_dir()]
-    ids = [slug(p.stem) for _, ps in topics for p in ps]
+    """posts/<Title>.md: a list of titles; blog.js shows a post in the viewer on hover or click."""
+    posts = sorted(POSTS.glob("*.md"), key=lambda p: (int(n) if (n := re.match(r"\d*", p.stem)[0]) else 0, p.stem))  # "10." after "9."
+    ids = [slug(p.stem) for p in posts]
     if len(set(ids)) != len(ids):
         sys.exit(f"posts/: two posts share a link id {ids}")
-    tree = "".join(
-        f'<li>{e(topic)}<ul class="tree">'
-        + "".join(f'<li><a href="#{slug(p.stem)}">{e(p.stem)}</a></li>' for p in ps)
-        + "</ul></li>"
-        for topic, ps in topics
+    titles = "".join(f'<li><a href="#{i}">{e(p.stem)}</a></li>' for i, p in zip(ids, posts))
+    bodies = "".join(
+        f'<article class="prose post" id="{i}"><h2>{e(p.stem)}</h2>{markdown(p.read_text())}</article>' for i, p in zip(ids, posts)
     )
-    posts = "".join(
-        f'<article class="prose post" id="{slug(p.stem)}"><h2>{e(p.stem)}</h2>{markdown(p.read_text())}</article>'
-        for _, ps in topics for p in ps
-    )
-    return f'<div class="blog"><ul class="tree blog-tree">{tree}</ul><div>{posts}</div></div>'
+    return f'<div class="blog"><ul class="rows blog-list">{titles}</ul><div class="viewer">{bodies}</div></div>'
 
 
 def graph_stats(g: dict) -> str:
@@ -266,8 +261,8 @@ def main() -> None:
 <section>
 <h1>Mini blog</h1>
 {"".join(f"<p>{e(par)}</p>" for par in site["about"])}
-</section>
-{blog()}"""
+{blog()}
+</section>"""
 
     name = site["name"]
     (DIST / "index.html").write_text(page(name, "index.html", home))
