@@ -41,7 +41,7 @@ p { margin: 0 0 .75rem; }
 .intro p { color: var(--muted); max-width: calc((100% - 4rem) / 2 + 4.5rem); }
 /* Home is one screen. ponytail: overflow clips on short windows; revisit with the project-display redesign. */
 body.home { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
-body.home main { flex: 1; min-height: 0; align-content: start; gap: 1.5rem; padding-block: .25rem 1rem; }
+body.home main { flex: 1; min-height: 0; align-content: start; gap: 1.5rem; padding-block: 1.5rem 1rem; }
 section > p { max-width: 44rem; }
 
 ul { list-style: none; margin: 0; padding: 0; }
