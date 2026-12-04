@@ -9,9 +9,18 @@ let w = 0, h = 0, time = 0, colour = true, hueOffset = Math.random() * 360;
 const ptr = { x: -1e4, y: -1e4, in: false };
 let lastMove = -Infinity;
 const CELL = 11; // Life grid size in CSS px; text cutouts snap to it
+// Graph page: Life is muted and painted only by dragged nodes (graph.js sends "fx:trail"), not by the cursor.
+// Checked live: nav.js swaps pages in place, so this module outlives the page it started on.
+const isGraph = () => !!document.querySelector("canvas[data-graph]");
+let trail = null;
+addEventListener("fx:trail", (ev) => {
+  const { x, y, end } = ev.detail;
+  if (trail && Math.hypot(x - trail.x, y - trail.y) > 1) { effect.move(trail.x, trail.y, x, y); lastMove = performance.now(); }
+  trail = end ? null : { x, y };
+});
 addEventListener("pointermove", (ev) => {
   const x = ev.clientX, y = ev.clientY;
-  if (ptr.in && Math.hypot(x - ptr.x, y - ptr.y) > 1) {
+  if (!isGraph() && ptr.in && Math.hypot(x - ptr.x, y - ptr.y) > 1) {
     effect.move(ptr.x, ptr.y, x, y);
     lastMove = performance.now();
   }
@@ -128,8 +137,8 @@ function windBlownLife() {
         }
         L.g = moved; L.age = age;
       }
-      if (ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
-      ctx.clearRect(0, 0, w, h); L.drawCells(0.45, dt); // no afterimage: only live (and just-faded) squares are drawn
+      if (!isGraph() && ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
+      ctx.clearRect(0, 0, w, h); ctx.globalAlpha = isGraph() ? 0.5 : 1; L.drawCells(0.45, dt); ctx.globalAlpha = 1; // no afterimage: only live (and just-faded) squares are drawn
     },
   };
 }

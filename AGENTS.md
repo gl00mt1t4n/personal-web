@@ -28,3 +28,7 @@ Built and iterating (2026-12-02). Open: project ordering/curation on Home, About
 - Project pages: `projects/<id>.md` (subset: `## ` headings, `- ` bullets, paragraphs, **bold**, `code`, [links](url)) becomes `projects/<id>.html`; Home and Projects link there when it exists. Sections: What it is, Why, How it works, Results, Decisions. Drafts come from the resume, READMEs, and KG notes; claim only what is built and measured; the user reviews before publishing.
 - Repo: `gl00mt1t4n/personal-web` (private).
 - Stack: `site.json` → `build.py` (Python stdlib) → static `dist/`; graph via d3-force on canvas; directory filtering in dependency-free `static/directory.js`.
+
+## Local preview
+
+After each build, preview through the running server at `http://127.0.0.1:8000` (`python3 -m http.server -d dist 8000`), never as a `file://` page: `fx.js` is an ES module, and browsers block modules on `file://`, which turns off the mouse-trail effect.

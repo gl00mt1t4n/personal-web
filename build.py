@@ -65,7 +65,7 @@ def page(title: str, current: str, body: str, scripts: tuple[str, ...] = (), roo
     brand = f'<a class="brand" href="{root}index.html"{" aria-current=page" if home else ""}>{e(site["name"])}</a>'
     if home:  # the name is the page heading on home, with profile links beside it
         brand = f'<div class="brand-row"><h1>{brand}</h1><span class="brand-links">{links_html(site["links"])}</span></div>'
-    footer = "" if home else f'<footer>{e(site["name"])}, 2026</footer>'
+    footer = "" if home or current == "graph.html" else f'<footer>{e(site["name"])}, 2026</footer>'
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -74,7 +74,7 @@ def page(title: str, current: str, body: str, scripts: tuple[str, ...] = (), roo
 <title>{e(title)}</title>
 <link rel="stylesheet" href="{root}style.css?v={V}">
 </head>
-<body{' class="home"' if home else ""}>
+<body{' class="home"' if home else ' class="fit"' if current == "graph.html" else ""}>
 <header class="top">{brand}<nav aria-label="primary">{nav}</nav></header>
 <main>{body}</main>
 {footer}
@@ -158,12 +158,12 @@ def point(t) -> str:
 
 def xp_row(x: dict) -> str:
     points = f'<ul class="points">{"".join(map(point, x["points"]))}</ul>' if x["points"] else ""
-    stack = f'<p class="stack">{" · ".join(map(e, x["stack"]))}</p>' if x["stack"] else ""
+    stack = f'<span class="stack">{" · ".join(map(e, x["stack"]))}</span>' if x["stack"] else ""
     title = ", ".join(e(t) for t in (x["role"], x.get("team")) if t)
     return f"""<li>
 <div class="xp-title"><b>{e(x["org"])}</b> · {title}<span class="when">, {e(x["when"])}</span></div>
-<p class="summary">{e(x["summary"])}</p>
-{points}{stack}
+<div class="xp-sub"><span class="summary">{e(x["summary"])}</span>{stack}</div>
+{points}
 </li>"""
 
 
@@ -241,9 +241,8 @@ def main() -> None:
 
     graph_page = f"""
 <section>
-<h1>Graph</h1>
-<p class="muted">{graph_stats(graph)}. Hover a note to see what it links to; drag to move it, scroll to zoom.</p>
-<div data-legend class="legend"></div>
+<h1>Graph: 100+ nodes, 400+ links.</h1>
+<p class="muted">This is my personal knowledge graph used to power my swarm of AI agents and serve as a canonical source of info for everything I do.</p>
 <div class="panel"><canvas class="graph full" data-graph="full" aria-label="Interactive knowledge graph"></canvas>{FALLBACK}</div>
 </section>"""
 

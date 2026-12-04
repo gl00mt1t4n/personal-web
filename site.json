@@ -31,31 +31,51 @@
       "team": "Prediction Markets",
       "place": "NYC",
       "when": "2026",
-      "summary": "Prediction markets, trading, and exchange infrastructure",
+      "summary": "Exchange and prediction-market infra",
       "points": [
         {
-          "text": "Solo shipped the TypeScript and Go SDKs",
+          "text": "Solo-shipped TypeScript + Go SDKs",
           "links": {
             "repo": "https://github.com/gemini/developer-platform",
             "npm": "https://www.npmjs.com/package/@gemini-markets/sdk",
             "go": "https://pkg.go.dev/github.com/gemini/developer-platform/packages/sdk-go"
           }
         },
-        "Sandbox matching engine to facilitate migrating endpoints from Scala to Go"
+        "Scala → Go migration, shadow-tested"
       ],
-      "stack": ["Go", "Scala", "TypeScript", "Kafka", "Terraform", "Datadog"]
+      "stack": [
+        "Kafka",
+        "Protobuf",
+        "Shadow traffic"
+      ]
+    },
+    {
+      "org": "Mercor",
+      "role": "MLOps Intern, LLM Performance",
+      "place": "Remote",
+      "when": "2025",
+      "summary": "ML-systems evals for a frontier lab",
+      "points": [
+        "XLA traces, sharding, kernel evals"
+      ],
+      "stack": [
+        "Golden datasets",
+        "Eval harnesses"
+      ]
     },
     {
       "org": "Daniels School of Business",
       "role": "Research Assistant",
       "place": "West Lafayette",
       "when": "2025",
-      "summary": "High-dimensional economic forecasting with Prof. Andreas Neuhierl",
+      "summary": "Forecasting research, Prof. Neuhierl",
       "points": [
-        "Latent-factor data model and noise-denoise ensemble estimator in NumPy",
-        "~32k-fit Monte Carlo study across 2,000 predictors, reproducing double descent"
+        "32k-fit Monte Carlo study"
       ],
-      "stack": ["Python", "NumPy"]
+      "stack": [
+        "Monte Carlo",
+        "Ridgeless OLS"
+      ]
     },
     {
       "org": "Purdue University",
@@ -71,12 +91,14 @@
       "role": "SWE & Product Intern",
       "place": "Remote",
       "when": "2025",
-      "summary": "Real-time data infrastructure for a Solana trading terminal",
+      "summary": "Solana trading terminal data infra",
       "points": [
-        "Redis Streams ingestion at 30k+ events/sec with consumer-group failover",
-        "Holder analytics (snipers, bundlers, insiders) reconciled with on-chain state"
+        "Ingestion at 30k+ events/sec"
       ],
-      "stack": ["TypeScript", "Node.js", "Redis", "PostgreSQL", "WebSockets"]
+      "stack": [
+        "Redis Streams",
+        "Consumer groups"
+      ]
     }
   ],
   "projects": [
@@ -244,19 +266,6 @@
       "stack": ["Python", "Flask", "Binance API"],
       "tags": ["trading", "ml"],
       "links": {"GitHub": "https://github.com/gl00mt1t4n/TradingBot"}
-    },
-    {
-      "id": "apply-bot",
-      "name": "apply-bot",
-      "year": 2026,
-      "status": "planned",
-      "group": "archive",
-      "tagline": "job-application autofill",
-      "blurb": "Fills job applications on Greenhouse, Lever, Ashby and Workday in a background browser.",
-      "stack": ["Python", "browser automation"],
-      "tags": ["tools"],
-      "private": true,
-      "links": {"GitHub": "https://github.com/gl00mt1t4n/apply-bot"}
     },
     {
       "id": "personal-web",
