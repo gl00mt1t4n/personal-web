@@ -42,13 +42,12 @@ p { margin: 0 0 .75rem; }
 /* Home is one screen. ponytail: overflow clips on short windows; revisit with the project-display redesign. */
 body.home { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 body.home main { flex: 1; min-height: 0; align-content: start; gap: 1.5rem; padding-block: .25rem 1rem; }
-section > p, .interests { max-width: 44rem; }
+section > p { max-width: 44rem; }
 
 ul { list-style: none; margin: 0; padding: 0; }
 .project p { margin: .25rem 0 0; }
 .status { font-weight: 400; font-size: .875rem; margin-left: .35rem; }
 .meta { font-size: .875rem; }
-.interests { display: grid; gap: .4rem; }
 
 /* Home: Experience | Projects as hairline rows. */
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: start; }
@@ -77,6 +76,15 @@ ul { list-style: none; margin: 0; padding: 0; }
 .tree .row-head .meta { margin-left: .5rem; color: var(--muted); }
 .project-link { text-decoration: none; }
 .project-link:hover { text-decoration: underline; }
+
+/* Mini blog: topic tree on the left (sticky, scrolls on its own), the chosen post on the right. */
+.blog { display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: 4rem; align-items: start; }
+.blog-tree { position: sticky; top: 6rem; max-height: calc(100dvh - 8rem); overflow-y: auto; }
+.tree .tree { border-top: 0; padding-top: .25rem; }
+.blog-tree a { color: var(--muted); text-decoration: none; }
+.blog-tree a:hover, .blog-tree a[aria-current] { color: var(--text); }
+.post { scroll-margin-top: 7rem; } /* clear the sticky header */
+.post > h2:first-child { margin-top: 0; }
 
 /* Project write-up pages (projects/<id>.html). */
 .prose { max-width: 44rem; }
@@ -136,4 +144,6 @@ footer { color: var(--muted); font-size: .875rem; padding-block: 2rem; border-to
   .intro p { max-width: none; }
   .xp-sub, .row-head { flex-wrap: wrap; gap: 0 1rem; }
   .xp-sub .stack { white-space: normal; }
+  .blog { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .blog-tree { position: static; max-height: none; }
 }

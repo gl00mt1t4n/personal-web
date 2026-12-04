@@ -27,6 +27,7 @@ V = int(time.time())  # cache-buster so browsers fetch fresh CSS/JS after each b
 site = json.loads((ROOT / "site.json").read_text())
 NAV = [("Home", "index.html"), ("Projects", "projects.html"), ("Graph", "graph.html"), ("Mini blog", "blog.html")]
 WRITEUPS = ROOT / "projects"  # projects/<id>.md -> dist/projects/<id>.html
+POSTS = ROOT / "posts"  # posts/<Topic>/<Title>.md -> entries on the Mini blog
 GROUPS = ("current", "archive")
 FALLBACK = '<p class="fallback" data-graph-fallback>The graph needs JavaScript.</p>'
 
@@ -177,12 +178,27 @@ def project_list(projects: list[dict]) -> str:
     return f'<ul class="tree">{rows}</ul>'
 
 
-def personal() -> str:
-    me = site["personal"]
-    intro = f"<p>{e(me['intro'])}</p>" if me["intro"] else ""
-    belief = f"<p>{e(me['belief'])}</p>" if me["belief"] else ""
-    items = "".join(f'<li><b>{e(i["name"])}</b>{f" — {e(i["line"])}" if i["line"] else ""}</li>' for i in site["interests"])
-    return f'<section><h2>{e(me["heading"])}</h2>{intro}<ul class="interests">{items}</ul>{belief}</section>'
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def blog() -> str:
+    """posts/<Topic>/<Title>.md: folders are the tree's topics, files its posts. blog.js shows one post at a time."""
+    topics = [(d.name, sorted(d.glob("*.md"))) for d in sorted(POSTS.iterdir()) if d.is_dir()]
+    ids = [slug(p.stem) for _, ps in topics for p in ps]
+    if len(set(ids)) != len(ids):
+        sys.exit(f"posts/: two posts share a link id {ids}")
+    tree = "".join(
+        f'<li>{e(topic)}<ul class="tree">'
+        + "".join(f'<li><a href="#{slug(p.stem)}">{e(p.stem)}</a></li>' for p in ps)
+        + "</ul></li>"
+        for topic, ps in topics
+    )
+    posts = "".join(
+        f'<article class="prose post" id="{slug(p.stem)}"><h2>{e(p.stem)}</h2>{markdown(p.read_text())}</article>'
+        for _, ps in topics for p in ps
+    )
+    return f'<div class="blog"><ul class="tree blog-tree">{tree}</ul><div>{posts}</div></div>'
 
 
 def graph_stats(g: dict) -> str:
@@ -251,13 +267,13 @@ def main() -> None:
 <h1>Mini blog</h1>
 {"".join(f"<p>{e(par)}</p>" for par in site["about"])}
 </section>
-{personal()}"""
+{blog()}"""
 
     name = site["name"]
     (DIST / "index.html").write_text(page(name, "index.html", home))
     (DIST / "projects.html").write_text(page(f"Projects · {name}", "projects.html", directory, ("directory.js",)))
     (DIST / "graph.html").write_text(page(f"Graph · {name}", "graph.html", graph_page, ("graph.js",)))
-    (DIST / "blog.html").write_text(page(f"Mini blog · {name}", "blog.html", about))
+    (DIST / "blog.html").write_text(page(f"Mini blog · {name}", "blog.html", about, ("blog.js",)))
     (DIST / "projects").mkdir()
     for p in projects:
         if (WRITEUPS / f"{p['id']}.md").is_file():

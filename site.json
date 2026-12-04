@@ -11,19 +11,9 @@
     "context-brake", "blindfold", "cosmos-pool", "tradingbot", "loomkg", "kwin-wallpaper-transparency"
   ],
   "about": [
-    "CS student at Purdue. I like problems where the abstraction has to be built by hand: a tokenizer with no libraries, a packet path that skips the kernel, a market maker that has to be right about its own inventory.",
-    "I also TA for the Boiler Blockchain course and keep an agent-maintained knowledge graph of everything I learn."
+    "I play fingerstyle guitar on a semi-acoustic Fender.",
+    "My best 3x3 Rubik's cube solve is 10.5s."
   ],
-  "interests": [
-    {"name": "Guitar", "line": ""},
-    {"name": "Cubing", "line": "Speedcubing."},
-    {"name": "Trading", "line": "Market microstructure, market making, prediction markets. Shows up in my projects too."}
-  ],
-  "personal": {
-    "heading": "Outside of code",
-    "intro": "",
-    "belief": ""
-  },
   "experience": [
     {
       "org": "Gemini",
@@ -277,7 +267,6 @@
       "blurb": "This site. One JSON file and a Python script build every page, and the graph comes straight from my vault.",
       "stack": ["Python", "d3"],
       "tags": ["web"],
-      "private": true,
       "links": {"GitHub": "https://github.com/gl00mt1t4n/personal-web"}
     }
   ]
