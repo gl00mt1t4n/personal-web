@@ -128,4 +128,12 @@ footer { color: var(--muted); font-size: .875rem; padding-block: 2rem; border-to
   .project-index { grid-template-columns: minmax(0, 1fr); }
   .project-index > li:nth-last-child(2 of :not([hidden]))::after { display: block; }
   .project-links a { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Phones: header wraps, Home stacks and scrolls instead of fitting one screen. */
+  .top { flex-wrap: wrap; gap: .25rem 1.25rem; padding-block: .75rem; }
+  .brand-row { flex-wrap: wrap; gap: .25rem 1rem; }
+  body.home { height: auto; overflow: visible; }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .intro p { max-width: none; }
+  .xp-sub, .row-head { flex-wrap: wrap; gap: 0 1rem; }
+  .xp-sub .stack { white-space: normal; }
 }

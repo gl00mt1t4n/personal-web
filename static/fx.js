@@ -18,14 +18,17 @@ addEventListener("fx:trail", (ev) => {
   if (trail && Math.hypot(x - trail.x, y - trail.y) > 1) { effect.move(trail.x, trail.y, x, y); lastMove = performance.now(); }
   trail = end ? null : { x, y };
 });
-addEventListener("pointermove", (ev) => {
-  const x = ev.clientX, y = ev.clientY;
+const track = (x, y) => {
   if (!onGraph && ptr.in && Math.hypot(x - ptr.x, y - ptr.y) > 1) {
     effect.move(ptr.x, ptr.y, x, y);
     lastMove = performance.now();
   }
   ptr.x = x; ptr.y = y; ptr.in = true;
-}, { passive: true });
+};
+addEventListener("pointermove", (ev) => track(ev.clientX, ev.clientY), { passive: true });
+// Touch: once the page starts scrolling the browser cancels pointer events, but touchmove keeps coming, so the finger leaves a trail while scrolling.
+addEventListener("touchmove", (ev) => track(ev.touches[0].clientX, ev.touches[0].clientY), { passive: true });
+addEventListener("touchend", () => { ptr.in = false; });
 document.addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) ptr.in = false; });
 const near = (x, y, r) => (ptr.in && performance.now() - lastMove < 90 ? smooth(1 - Math.hypot(x - ptr.x, y - ptr.y) / r) : 0);
 // Palette: muted when colour is on, grey when off. One opaque fill per hue, cached until C/R or a restore changes it;
@@ -116,7 +119,8 @@ function lifeBoard(S) {
 function windBlownLife() {
   const L = lifeBoard(CELL); let acc = 0, asleep = false;
   return {
-    build() { L.build(); ctx.clearRect(0, 0, w, h); },
+    // Resizes keep the trail: mobile browsers resize the viewport whenever the address bar hides or shows during a scroll.
+    build() { if (L.g) this.restore(this.snapshot()); else L.build(); ctx.clearRect(0, 0, w, h); },
     snapshot() {
       const cells = [];
       for (let i = 0; i < L.g.length; i++) {
