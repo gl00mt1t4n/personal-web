@@ -1,5 +1,10 @@
 // Renders graph.json on the full graph page.
-import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
+// Only the d3 modules used here, at the versions d3@7 resolves to, fetched in parallel with graph.json.
+const [data, ...d3modules] = await Promise.all([
+  fetch("graph.json").then((r) => r.json()),
+  ...["d3-force@3.0.1", "d3-zoom@3.0.1", "d3-selection@3.0.1", "d3-drag@3.0.1"].map((m) => import(`https://cdn.jsdelivr.net/npm/${m}/+esm`)),
+]);
+const d3 = Object.assign({}, ...d3modules);
 
 const COLORS = {
   "AI-CS": "#4fd1a5",
@@ -12,7 +17,6 @@ const COLORS = {
 };
 const SHORT = { "AI-CS": "AI / CS", "Systems-Infrastructure": "Systems", "DeFi-Crypto": "DeFi", "Stocks-TradFi": "TradFi", "Decisions-Theses": "Theses", "College": "College", "Personal": "Personal" };
 const FALLBACK = "#6f6c66";
-const data = await (await fetch("graph.json")).json();
 
 for (const el of document.querySelectorAll("[data-legend]")) {
   el.innerHTML = Object.entries(COLORS).map(([d, c]) => `<span><i style="background:${c}"></i>${d}</span>`).join("");
@@ -22,7 +26,7 @@ for (const el of document.querySelectorAll("[data-graph-fallback]")) el.hidden =
 
 function draw(canvas, { nodes, links }) {
   const ctx = canvas.getContext("2d");
-  let w = 0, h = 0, t = d3.zoomIdentity, hover = null, dragging = false;
+  let w = 0, h = 0, t = d3.zoomIdentity, hover = null, dragging = false, dirty = true, frosted = false;
 
   const near = nodes.map(() => new Set());
   for (const { source: s, target: d } of links) { near[s].add(nodes[d]); near[d].add(nodes[s]); }
@@ -43,9 +47,10 @@ function draw(canvas, { nodes, links }) {
     .force("x", d3.forceX((n) => lane[n.domain] ?? 0).strength(0.07))
     .force("y", d3.forceY().strength(0.12))
     .alphaDecay(0.04)
-    .velocityDecay(0.3);
+    .velocityDecay(0.3)
+    .on("tick", () => { dirty = true; });
 
-  // Glass needs the live Life background under each node, so redraw every frame, not just on sim ticks.
+  // Glass shows the live Life background under each node, so redraw whenever that background has squares, not just on sim ticks.
   const bg = document.querySelector("canvas.bg");
   const frost = document.createElement("canvas"), fctx = frost.getContext("2d");
   // Until the user zooms or drags, ease the view toward fitting every node on screen.
@@ -58,12 +63,12 @@ function draw(canvas, { nodes, links }) {
     const k = Math.min(2, 0.9 * Math.min(w / (x1 - x0), h / (y1 - y0)));
     const tx = -(x0 + x1) / 2 * k, ty = -(y0 + y1) / 2 * k, a = 0.15;
     const next = d3.zoomIdentity.translate(t.x + (tx - t.x) * a, t.y + (ty - t.y) * a).scale(t.k + (k - t.k) * a);
-    d3.select(canvas).call(zoom.transform, next);
+    if (next.k !== t.k || next.x !== t.x || next.y !== t.y) d3.select(canvas).call(zoom.transform, next); // skip once converged
   };
-  // Stop once nav.js swaps this page out; otherwise every visit to the graph would stack another loop.
-  (function loop() { if (!canvas.isConnected) { sim.stop(); return; } fit(); render(); requestAnimationFrame(loop); })();
+  // Redraw only when something changed. Stop once nav.js swaps this page out; otherwise every visit to the graph would stack another loop.
+  (function loop() { if (!canvas.isConnected) { sim.stop(); return; } fit(); if (dirty || frosted || bg?.painted) render(); requestAnimationFrame(loop); })();
 
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { sim.stop(); sim.tick(300); }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { sim.stop(); sim.tick(300); dirty = true; }
 
   new ResizeObserver(() => {
     const dpr = devicePixelRatio || 1;
@@ -74,6 +79,7 @@ function draw(canvas, { nodes, links }) {
   }).observe(canvas);
 
   function render() {
+    dirty = false;
     ctx.save();
     ctx.clearRect(0, 0, w, h);
     ctx.translate(w / 2 + t.x, h / 2 + t.y);
@@ -99,8 +105,10 @@ function draw(canvas, { nodes, links }) {
       ctx.fillText(SHORT[dm] || dm, c.x / c.k, c.top - 14 / t.k);
     }
     // Frosted glass: one blurred copy of the background, clipped to every node at once (cheap), then tint, rim, highlight.
+    // Skipped while fx.js has nothing painted: blurring a blank canvas draws nothing.
     const dpr = devicePixelRatio || 1, box = canvas.getBoundingClientRect();
-    if (bg) {
+    frosted = !!bg?.painted;
+    if (frosted) {
       if (frost.width !== canvas.width || frost.height !== canvas.height) { frost.width = canvas.width; frost.height = canvas.height; }
       fctx.filter = `blur(${6 * dpr}px)`;
       fctx.clearRect(0, 0, frost.width, frost.height);
@@ -153,7 +161,7 @@ function draw(canvas, { nodes, links }) {
   };
   const zoom = d3.zoom().scaleExtent([0.3, 8])
     .filter((ev) => !ev.button)
-    .on("zoom", (ev) => { t = ev.transform; if (ev.sourceEvent) userView = true; });
+    .on("zoom", (ev) => { t = ev.transform; dirty = true; if (ev.sourceEvent) userView = true; });
   const world = ([px, py]) => [(px - w / 2 - t.x) / t.k, (py - h / 2 - t.y) / t.k];
   // Hit target: at least 10 CSS px on screen at any zoom, or the drawn node when that is bigger.
   const find = (p) => {

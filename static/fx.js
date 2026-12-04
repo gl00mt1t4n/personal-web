@@ -10,8 +10,8 @@ const ptr = { x: -1e4, y: -1e4, in: false };
 let lastMove = -Infinity;
 const CELL = 11; // Life grid size in CSS px; text cutouts snap to it
 // Graph page: Life is muted and painted only by dragged nodes (graph.js sends "fx:trail"), not by the cursor.
-// Checked live: nav.js swaps pages in place, so this module outlives the page it started on.
-const isGraph = () => !!document.querySelector("canvas[data-graph]");
+// Checked live: nav.js swaps pages in place, so this module outlives the page it started on; the DOM observer below keeps onGraph current.
+let onGraph = !!document.querySelector("canvas[data-graph]");
 let trail = null;
 addEventListener("fx:trail", (ev) => {
   const { x, y, end } = ev.detail;
@@ -20,7 +20,7 @@ addEventListener("fx:trail", (ev) => {
 });
 addEventListener("pointermove", (ev) => {
   const x = ev.clientX, y = ev.clientY;
-  if (!isGraph() && ptr.in && Math.hypot(x - ptr.x, y - ptr.y) > 1) {
+  if (!onGraph && ptr.in && Math.hypot(x - ptr.x, y - ptr.y) > 1) {
     effect.move(ptr.x, ptr.y, x, y);
     lastMove = performance.now();
   }
@@ -28,8 +28,10 @@ addEventListener("pointermove", (ev) => {
 }, { passive: true });
 document.addEventListener("pointerout", (ev) => { if (!ev.relatedTarget) ptr.in = false; });
 const near = (x, y, r) => (ptr.in && performance.now() - lastMove < 90 ? smooth(1 - Math.hypot(x - ptr.x, y - ptr.y) / r) : 0);
-// Shared palette: muted when colour is on, grey when off. a = alpha, l = lightness.
-const paint = (hue, a, l = 62) => (colour ? `hsla(${(hue + hueOffset) % 360},55%,${l}%,${a})` : `hsla(0,0%,${l + 8}%,${a})`);
+// Palette: muted when colour is on, grey when off. One opaque fill per hue, cached until C/R or a restore changes it;
+// each square's alpha goes through globalAlpha instead of a fresh colour string.
+let fills = [];
+const fill = (hue) => (fills[hue] ??= colour ? `hsl(${(hue + hueOffset) % 360},55%,55%)` : "hsl(0,0%,63%)");
 const noise = (x, y, t) => Math.sin(x * 0.004 + t * 0.2) + Math.sin(y * 0.005 - t * 0.15) + Math.sin((x + y) * 0.003 + t * 0.1);
 
 // Wind steers living cells around the cursor.
@@ -55,9 +57,12 @@ function lifeBoard(S) {
         const i = r * b.cols + c; into[i] = Math.max(into[i], amount * (1 - d * d));
       }
     },
+    // Returns whether any warmth above 0.001 is left.
     warm(dt) {
       const k = Math.exp(-dt / (ptr.in && performance.now() - lastMove < 90 ? 1.2 : 2.0));
-      for (let i = 0; i < b.heat.length; i++) b.heat[i] *= k;
+      let hot = false;
+      for (let i = 0; i < b.heat.length; i++) if ((b.heat[i] *= k) > 0.001) hot = true;
+      return hot;
     },
     mask(i) { return b.heat[i]; },
     set(x, y) { const c = Math.floor(x / S), r = Math.floor(y / S); if (c >= 0 && r >= 0 && c < b.cols && r < b.rows) b.g[r * b.cols + c] = 1; },
@@ -82,25 +87,34 @@ function lifeBoard(S) {
       b.g = n;
     },
     // Each square eases toward lit/unlit instead of popping: ~120ms in, ~250ms out, so hops read as short glides.
-    // A fading square keeps the hue it had while alive.
-    drawCells(alpha, dt) {
+    // A fading square keeps the hue it had while alive. Squares under text are not drawn (hard stop below).
+    // The canvas is cleared only if the last frame drew something. Returns how many squares are alive or fading.
+    drawCells(alpha, dt, base) {
+      if (canvas.painted) { ctx.clearRect(0, 0, w, h); canvas.painted = false; }
       const kIn = 1 - Math.exp(-dt / 0.12), kOut = 1 - Math.exp(-dt / 0.25);
+      let lit = 0;
       for (let i = 0; i < b.g.length; i++) {
         const on = b.g[i], v = b.glow[i];
         if (!on && v < 0.01) { b.glow[i] = 0; continue; }
+        lit++;
         if (on) b.hue[i] = Math.min(b.age[i], 30) * 9;
         const glow = (b.glow[i] = v + ((on ? 1 : 0) - v) * (on ? kIn : kOut));
+        if (holesDirty) measureHoles();
+        if (blocked[i]) continue;
         const x = (i % b.cols) * S, y = Math.floor(i / b.cols) * S, m = Math.min(1, b.mask(i) * 1.5);
-        ctx.fillStyle = paint(b.hue[i], Math.min(1, (alpha + 0.55 * m) * m * glow), 55); ctx.fillRect(x + 2, y + 2, S - 4, S - 4);
+        ctx.globalAlpha = base * Math.round(Math.min(1, (alpha + 0.55 * m) * m * glow) * 255) / 255; ctx.fillStyle = fill(b.hue[i]); ctx.fillRect(x + 2, y + 2, S - 4, S - 4);
+        canvas.painted = true;
       }
+      return lit;
     },
   };
   return b;
 }
 
 // After each generation the board moves one cell downwind, so colonies drift and smear along the flow.
+// With no live or fading squares and no warmth left, the board sleeps: nothing can change until the next stamp.
 function windBlownLife() {
-  const L = lifeBoard(CELL); let acc = 0;
+  const L = lifeBoard(CELL); let acc = 0, asleep = false;
   return {
     build() { L.build(); ctx.clearRect(0, 0, w, h); },
     snapshot() {
@@ -111,7 +125,7 @@ function windBlownLife() {
       return { cells, acc };
     },
     restore({ cells, acc: elapsed }) {
-      L.build(); acc = elapsed;
+      L.build(); acc = elapsed; asleep = false;
       for (const [c, r, alive, age, heat] of cells) {
         if (c >= L.cols || r >= L.rows) continue;
         const i = r * L.cols + c;
@@ -119,6 +133,7 @@ function windBlownLife() {
       }
     },
     move(x0, y0, x1, y1) {
+      asleep = false;
       const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (L.S * 1.25)));
       for (let i = 0; i <= steps; i++) {
         const x = x0 + (x1 - x0) * i / steps, y = y0 + (y1 - y0) * i / steps;
@@ -126,9 +141,13 @@ function windBlownLife() {
       }
     },
     draw(dt) {
-      L.warm(dt); acc += dt;
-      if (acc > 0.12 && !still) {
-        acc = 0; L.step();
+      acc += dt;
+      const step = acc > 0.12 && !still;
+      if (step) acc = 0;
+      if (asleep) return;
+      const hot = L.warm(dt);
+      if (step) {
+        L.step();
         const { cols, rows, g } = L, moved = new Uint8Array(g.length), age = new Uint16Array(g.length);
         for (let i = 0; i < g.length; i++) if (g[i]) {
           const c = i % cols, r = Math.floor(i / cols), a = windAngle((c + 0.5) * L.S, (r + 0.5) * L.S);
@@ -137,8 +156,9 @@ function windBlownLife() {
         }
         L.g = moved; L.age = age;
       }
-      if (!isGraph() && ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
-      ctx.clearRect(0, 0, w, h); ctx.globalAlpha = isGraph() ? 0.5 : 1; L.drawCells(0.45, dt); ctx.globalAlpha = 1; // no afterimage: only live (and just-faded) squares are drawn
+      if (!onGraph && ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
+      // no afterimage: only live (and just-faded) squares are drawn. Warmth ≤ 0.001 is below every rule threshold and draws invisibly.
+      if (!L.drawCells(0.45, dt, onGraph ? 0.5 : 1) && !hot) { L.heat.fill(0); asleep = true; }
     },
   };
 }
@@ -153,12 +173,14 @@ const resize = () => {
 };
 addEventListener("resize", resize);
 
-// Hard stop around text: cells and their afterimage are never drawn under a line of text, input, or button.
-// Cutouts snap outward to whole Life cells. Only drawing is affected; the simulation keeps running underneath.
+// Hard stop around text: cells are never drawn under a line of text, input, or button.
+// Cutouts snap outward to whole Life cells, so a cell is either fully blocked or untouched.
+// Only drawing is affected; the simulation keeps running underneath. Measured lazily, when a square is about to be drawn.
 const PAD = 3;
-let holes = [], holesDirty = true;
+let blocked = new Uint8Array(0), holesDirty = true;
 const markHoles = () => { holesDirty = true; };
 function measureHoles() {
+  holesDirty = false;
   const rects = [], range = document.createRange();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
@@ -169,73 +191,58 @@ function measureHoles() {
     const r = ul.getBoundingClientRect(), li = ul.firstElementChild?.getBoundingClientRect();
     if (li) rects.push(new DOMRect(r.left, r.top, li.left - r.left, r.height));
   }
-  holes = [];
+  const cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL);
+  blocked = new Uint8Array(cols * rows);
   for (const r of rects) {
     if (!r.width || !r.height || r.bottom < 0 || r.top > h || r.right < 0 || r.left > w) continue;
-    const x = Math.floor((r.left - PAD) / CELL) * CELL, y = Math.floor((r.top - PAD) / CELL) * CELL;
-    holes.push([x, y, Math.ceil((r.right + PAD) / CELL) * CELL - x, Math.ceil((r.bottom + PAD) / CELL) * CELL - y]);
+    const c0 = Math.max(0, Math.floor((r.left - PAD) / CELL)), c1 = Math.min(cols, Math.ceil((r.right + PAD) / CELL));
+    const r1 = Math.min(rows, Math.ceil((r.bottom + PAD) / CELL));
+    for (let y = Math.max(0, Math.floor((r.top - PAD) / CELL)); y < r1; y++) blocked.fill(1, y * cols + c0, y * cols + c1);
   }
 }
 addEventListener("resize", markHoles);
 addEventListener("scroll", markHoles, { passive: true });
-new MutationObserver(markHoles).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
+new MutationObserver(() => { markHoles(); onGraph = !!document.querySelector("canvas[data-graph]"); })
+  .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
 document.fonts?.ready.then(markHoles);
 addEventListener("keydown", (ev) => {
   if (ev.target.closest("input, textarea, select, [contenteditable]") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  if (ev.key === "c") colour = !colour;
-  else if (ev.key === "r") hueOffset = Math.random() * 360;
+  if (ev.key === "c") { colour = !colour; fills = []; }
+  else if (ev.key === "r") { hueOffset = Math.random() * 360; fills = []; }
 });
 // Session storage survives native page navigation without changing the site's routing.
 const memoryKey = "site-life-v1";
-let restoring = false;
 addEventListener("pagehide", () => {
   try {
-    sessionStorage.setItem(memoryKey, JSON.stringify({
-      ...effect.snapshot(), time, colour, hueOffset, w, h,
-      image: canvas.toDataURL(),
-    }));
+    sessionStorage.setItem(memoryKey, JSON.stringify({ ...effect.snapshot(), time, colour, hueOffset }));
   } catch (error) {
     console.warn("Life trail could not be saved.", error);
   }
 });
-async function restore() {
-  restoring = true;
+function restore() {
   try {
     const raw = sessionStorage.getItem(memoryKey);
     if (!raw) return;
     sessionStorage.removeItem(memoryKey);
     const saved = JSON.parse(raw);
-    if (![saved.time, saved.hueOffset, saved.acc, saved.w, saved.h].every(Number.isFinite)
-      || saved.w <= 0 || saved.h <= 0 || typeof saved.colour !== "boolean"
-      || typeof saved.image !== "string" || !saved.image.startsWith("data:image/png;base64,")
+    if (![saved.time, saved.hueOffset, saved.acc].every(Number.isFinite) || typeof saved.colour !== "boolean"
       || !Array.isArray(saved.cells) || !saved.cells.every(cell => Array.isArray(cell) && cell.length === 5
         && cell.every(Number.isFinite) && cell[0] >= 0 && cell[1] >= 0
         && Number.isInteger(cell[0]) && Number.isInteger(cell[1])
         && (cell[2] === 0 || cell[2] === 1) && cell[3] >= 0 && cell[4] >= 0)) return;
-    const image = new Image();
-    image.src = saved.image;
-    await image.decode();
     effect.restore(saved);
-    time = saved.time; colour = saved.colour; hueOffset = saved.hueOffset;
+    time = saved.time; colour = saved.colour; hueOffset = saved.hueOffset; fills = [];
     ptr.in = false; lastMove = -Infinity;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(image, 0, 0, saved.w, saved.h);
   } catch (error) {
     console.warn("Life trail could not be restored.", error);
-  } finally {
-    restoring = false;
   }
 }
 resize();
-await restore();
+restore();
 addEventListener("pageshow", (ev) => { if (ev.persisted) restore(); });
 let last = performance.now();
 (function loop(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
-  if (!restoring) {
-    time += dt; effect.draw(dt);
-    if (holesDirty) { holesDirty = false; measureHoles(); }
-    for (const [x, y, cw, ch] of holes) ctx.clearRect(x, y, cw, ch);
-  }
+  time += dt; effect.draw(dt);
   requestAnimationFrame(loop);
 })(last);

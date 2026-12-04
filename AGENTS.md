@@ -28,6 +28,7 @@ Built and iterating (2026-12-02). Open: project ordering/curation on Home, About
 - Project pages: `projects/<id>.md` (subset: `## ` headings, `- ` bullets, paragraphs, **bold**, `code`, [links](url)) becomes `projects/<id>.html`; Home and Projects link there when it exists. Sections: What it is, Why, How it works, Results, Decisions. Drafts come from the resume, READMEs, and KG notes; claim only what is built and measured; the user reviews before publishing.
 - Repo: `gl00mt1t4n/personal-web` (private).
 - Stack: `site.json` → `build.py` (Python stdlib) → static `dist/`; graph via d3-force on canvas; directory filtering in dependency-free `static/directory.js`.
+- Performance: Life sleeps once no square is lit and no warmth is left; text cutouts are a per-cell mask; one cached colour per hue with alpha via `globalAlpha` (8-bit rounded, so pixels match the old `hsla` fills). The graph imports only d3-force/zoom/selection/drag and redraws only on tick, zoom, hover, or while Life is painted. Checkpoint before this pass: tag `pre-perf-checkpoint`.
 
 ## Local preview
 
