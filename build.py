@@ -209,8 +209,8 @@ def main() -> None:
         if p.get("private"):  # rule: private repos are still linked, labeled so visitors expect the 404
             if not p["links"]:
                 sys.exit(f'site.json: private project {p["name"]!r} still needs its repo link')
-            p["tagline"] += " (private repo)"
-            p["blurb"] += " (private repo)"
+            p["tagline"] += " (private)"
+            p["blurb"] += " (private)"
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.copytree(ROOT / "static", DIST)
     if not RESUME.is_file():

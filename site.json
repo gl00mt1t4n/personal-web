@@ -1,6 +1,6 @@
 {
   "name": "gl00m",
-  "pitch": "CS/Math/Finance @Purdue. I love being creative with code. Recently it's been LLM inference, low-level systems, and math-driven visual art. I used to market-make on prediction markets and DEXes, but wound down operations due to the increasing time commitment.\n\nI write code in C++, TypeScript, Rust, and Python. I want to learn Go, CUDA, and OCaml. [Say hi to me!](https://x.com/gl00mt1t4n)",
+  "pitch": "I like systems, ml, quant stuff",
   "links": {
     "Resume": "resume.pdf",
     "GitHub": "https://github.com/gl00mt1t4n",
@@ -103,7 +103,7 @@
       "metric": "0 steady-state heap allocations; automated Wasm/Chromium replay benchmarks",
       "stack": ["C17", "WebAssembly", "Python", "Shapely", "OpenStreetMap"],
       "tags": ["systems", "graphics"],
-      "links": {}
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/ttyworld"}
     },
     {
       "id": "hexorcist",
@@ -116,7 +116,6 @@
       "metric": "29.31% untouched release pass@1 (3.24x base 9.05%; 4.5x on -O3; -66% crashes); 36.83% dev pass@1 (4.70x); 40.38% Best-of-4 at 99.0% compile rate",
       "stack": ["PyTorch", "Halo", "Full-FT", "Offline GRPO", "Ministral-3-3B", "Modal", "x86-64", "GCC"],
       "tags": ["ml", "systems"],
-      "private": true,
       "links": {"GitHub": "https://github.com/gl00mt1t4n/hexorcist"}
     },
     {
@@ -130,7 +129,6 @@
       "metric": "0.95-0.99 fidelity at 256 equations; DSL compresses targets 44.9k -> 537 max tokens",
       "stack": ["Python", "OpenCV", "NumPy", "Qwen3-1.7B", "Desmos"],
       "tags": ["ml", "graphics"],
-      "private": true,
       "links": {"GitHub": "https://github.com/gl00mt1t4n/MathTracer"}
     },
     {
