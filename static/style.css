@@ -89,10 +89,14 @@ ul { list-style: none; margin: 0; padding: 0; }
 .prose { max-width: 44rem; }
 .prose h1 { font-size: 2.25rem; margin: .5rem 0 .25rem; }
 .prose h2 { font-size: 1.05rem; margin: 2rem 0 .6rem; }
+.prose h3 { font-size: .95rem; margin: 1.4rem 0 .4rem; }
 .prose p { line-height: 1.65; }
 .prose ul { list-style: "▪  "; padding-left: 1.6rem; display: grid; gap: .3rem; }
 .prose li::marker { color: #555; }
 .prose code { font: .85em ui-monospace, SFMono-Regular, Menlo, monospace; color: #ddd; }
+.prose pre { background: var(--panel); border: 1px solid var(--rule); padding: .85rem 1rem; overflow-x: auto; margin: 1rem 0; }
+.prose pre code { font-size: .82rem; line-height: 1.5; }
+.prose blockquote { border-left: 2px solid #444; margin: 1rem 0; padding: .1rem 0 .1rem 1rem; color: var(--muted); }
 .crumb { font-size: .875rem; }
 .crumb a { color: var(--muted); }
 .tagline { color: #c4c4c4; font-size: 1.05rem; }

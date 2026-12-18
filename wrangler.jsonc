@@ -1,0 +1,13 @@
+{
+  "name": "calm-hat-4a71",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./dist"
+  },
+  "routes": [
+    {
+      "pattern": "gl00m.dev",
+      "custom_domain": true
+    }
+  ]
+}
