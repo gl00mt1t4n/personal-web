@@ -37,8 +37,6 @@ try {
   // [link to click, path the page should end on, page-specific check]
   const hops = [
     ['nav a[href$="projects.html"]', '/dist/projects.html', () => !doc().querySelector('[data-filters]').hidden],
-    ['.project-links a[href$="projects/nibble.html"]', '/dist/projects/nibble.html', () => doc().querySelector('.prose h1')?.textContent === 'nibble'],
-    ['nav a[href$="graph.html"]', '/dist/graph.html', () => doc().querySelector('[data-graph-fallback]')?.hidden],
     ['nav a[href$="blog.html"]', '/dist/blog.html', () => doc().querySelector('main h1')?.textContent === 'Mini blog'],
     ['nav a[href$="index.html"]', '/dist/index.html', () => doc().body.classList.contains('home')],
   ];
@@ -78,7 +76,7 @@ try {
   await until(() => doc().querySelector('canvas.bg') && !sessionStorage.getItem(key), 'reload never read the saved trail');
   await until(() => live() > 0, 'live cells lost on hard reload');
 
-  document.querySelector('#result').textContent = 'PASS: five in-place page switches keep the same canvas and live cells; page scripts re-run; hard reload restores the trail.';
+  document.querySelector('#result').textContent = 'PASS: three in-place page switches keep the same canvas and live cells; page scripts re-run; hard reload restores the trail.';
 } catch (error) {
   document.querySelector('#result').textContent = `FAIL: ${error.message}`;
   console.error(error);

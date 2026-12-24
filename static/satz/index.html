@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="HIMAWARI" data-light="true">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SATZ v4 — WebGL2 Kinetic Poster Studio</title>
+  <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <main class="stage">
+    <canvas id="poster" width="1080" height="1350" aria-label="Satz v4 WebGL2 kinetic poster studio"></canvas>
+  </main>
+
+  <div class="corner-status" aria-live="polite">
+    <a href="/" class="corner-home-link" aria-label="Back to gl00m.dev">← gl00m</a>
+    <span id="status-pill" class="status-pill">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="status-mode">RISO</span>
+      <span class="status-sep" aria-hidden="true">/</span>
+      <span id="status-layout">HIMAWARI</span>
+      <span class="status-sep" aria-hidden="true">·</span>
+      <span id="status-palette">HIMAWARI</span>
+    </span>
+  </div>
+
+  <div class="corner-controls" role="toolbar" aria-label="Quick studio actions">
+    <button type="button" id="btn-mutate" class="corner-btn corner-btn-accent" aria-label="Mutate poster composition">MUTATE [X]</button>
+    <button type="button" id="btn-undo" class="corner-btn" aria-label="Undo last studio change" disabled>UNDO [</button>
+    <button type="button" id="btn-palette-quick" class="corner-btn" aria-label="Cycle color palette">PALETTE [P]</button>
+    <button type="button" id="btn-save-corner" class="corner-btn" data-export-format="png" aria-label="Save poster as PNG">SAVE [K]</button>
+    <button type="button" id="hud-toggle" class="corner-btn" aria-expanded="false" aria-controls="hud">HUD [H]</button>
+    <button type="button" id="btn-rec-corner" class="corner-btn" aria-pressed="false" aria-label="Toggle WebM recording">REC [V]</button>
+  </div>
+
+  <aside id="hud" class="hud" hidden aria-label="Studio controls">
+    <header class="hud-header">
+      <div class="hud-brand">
+        <span class="hud-title">SATZ v4</span>
+        <span class="hud-subtitle">KINETIC POSTER STUDIO</span>
+      </div>
+      <span id="hud-seed" class="hud-seed">SEED #01</span>
+    </header>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Chaos, Locks &amp; History</summary>
+      <div class="hud-section-body">
+        <button type="button" id="btn-hud-mutate" class="hud-btn hud-btn-accent">MUTATE / CHAOS [X]</button>
+        <div class="hud-grid hud-grid-2">
+          <button type="button" id="btn-hud-undo" class="hud-btn" disabled>UNDO [</button>
+          <button type="button" id="btn-hud-redo" class="hud-btn" disabled>REDO ]</button>
+        </div>
+        <span class="hud-subheading">Layer Lock Pins (Freeze On Mutate)</span>
+        <div id="lock-bar" class="hud-lock-bar" role="group" aria-label="Lock layers during mutation"></div>
+      </div>
+    </details>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Vibe Packs &amp; Presets (48)</summary>
+      <div class="hud-section-body">
+        <div id="pack-filters" class="hud-pack-bar" role="group" aria-label="Filter presets by vibe pack"></div>
+        <div id="preset-list" class="hud-preset-list" role="group" aria-label="Curated presets"></div>
+      </div>
+    </details>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Dual-Shader Fusion (14 × 14)</summary>
+      <div class="hud-section-body">
+        <span class="hud-subheading">One-Click Fusion Recipes [F]</span>
+        <div id="fusion-recipes" class="hud-grid hud-grid-2" role="group" aria-label="One-click dual-shader fusion recipes"></div>
+
+        <span class="hud-subheading">Mode A [1–9, 0]</span>
+        <div id="mode-grid" class="hud-grid hud-grid-3" role="group" aria-label="Primary shader Mode A"></div>
+
+        <span class="hud-subheading">Mode B (Fusion)</span>
+        <div id="mode-b-grid" class="hud-grid hud-grid-3" role="group" aria-label="Secondary shader Mode B"></div>
+
+        <div class="hud-slider">
+          <div class="hud-slider-row">
+            <label for="input-mode-mix">Fusion Mix</label>
+            <output id="mode-mix-readout" class="hud-readout" for="input-mode-mix">0.00</output>
+          </div>
+          <input type="range" id="input-mode-mix" name="modeMix" min="0" max="1" step="0.01" value="0">
+        </div>
+
+        <span class="hud-subheading">Blend Op</span>
+        <div id="blend-op-grid" class="hud-grid hud-grid-3" role="group" aria-label="Dual-shader blend operators"></div>
+      </div>
+    </details>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Layout (11) &amp; Emblem (16)</summary>
+      <div class="hud-section-body">
+        <span class="hud-subheading">Layout [L]</span>
+        <div id="layout-grid" class="hud-grid hud-grid-3" role="group" aria-label="Poster layouts"></div>
+        <span class="hud-subheading">Emblem [M]</span>
+        <div id="emblem-grid" class="hud-grid hud-grid-2" role="group" aria-label="Graphic emblems"></div>
+      </div>
+    </details>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Palette (14)</summary>
+      <div class="hud-section-body">
+        <div id="palette-grid" class="hud-grid hud-grid-2" role="group" aria-label="Color palettes"></div>
+      </div>
+    </details>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Copy &amp; Subtext</summary>
+      <div class="hud-section-body">
+        <span class="hud-subheading">Subtext Mode [S]</span>
+        <div id="subtext-mode-grid" class="hud-grid hud-grid-3" role="group" aria-label="Subtext display mode"></div>
+        <div class="hud-fields">
+          <div class="hud-field">
+            <label for="input-line1">Line 1</label>
+            <input type="text" id="input-line1" name="line1" value="PROCRASTINATE" maxlength="20" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="hud-field">
+            <label for="input-line2">Line 2</label>
+            <input type="text" id="input-line2" name="line2" value="UNTIL THE" maxlength="20" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="hud-field">
+            <label for="input-line3">Line 3</label>
+            <input type="text" id="input-line3" name="line3" value="DIAMOND FORMS" maxlength="20" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="hud-field">
+            <label for="input-manifesto">Punchline / Stamp</label>
+            <textarea id="input-manifesto" name="manifesto" rows="2" maxlength="180" autocomplete="off" spellcheck="false">NO REFUNDS // PRESSURE ONLY</textarea>
+          </div>
+          <div class="hud-field">
+            <label for="input-meta">Metadata</label>
+            <input type="text" id="input-meta" name="meta" value="HIMAWARI // 02:47 · SATZ v4" maxlength="56" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Stackable FX</summary>
+      <div class="hud-section-body">
+        <div class="hud-sliders">
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-intensity">Intensity</label>
+              <output id="intensity-readout" class="hud-readout" for="input-intensity">0.78</output>
+            </div>
+            <input type="range" id="input-intensity" name="intensity" min="0" max="1.5" step="0.01" value="0.78">
+          </div>
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-dispersion">Dispersion</label>
+              <output id="dispersion-readout" class="hud-readout" for="input-dispersion">0.72</output>
+            </div>
+            <input type="range" id="input-dispersion" name="dispersion" min="0" max="1.5" step="0.01" value="0.72">
+          </div>
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-grain">Grain</label>
+              <output id="grain-readout" class="hud-readout" for="input-grain">0.28</output>
+            </div>
+            <input type="range" id="input-grain" name="grain" min="0" max="1" step="0.01" value="0.28">
+          </div>
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-dither">Dither Mix</label>
+              <output id="dither-readout" class="hud-readout" for="input-dither">0.00</output>
+            </div>
+            <input type="range" id="input-dither" name="ditherMix" min="0" max="1" step="0.01" value="0">
+          </div>
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-halation">Halation</label>
+              <output id="halation-readout" class="hud-readout" for="input-halation">0.30</output>
+            </div>
+            <input type="range" id="input-halation" name="halation" min="0" max="1" step="0.01" value="0.30">
+          </div>
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-scanlines">Scanlines</label>
+              <output id="scanlines-readout" class="hud-readout" for="input-scanlines">0.00</output>
+            </div>
+            <input type="range" id="input-scanlines" name="scanlines" min="0" max="1" step="0.01" value="0">
+          </div>
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-speed">Speed</label>
+              <output id="speed-readout" class="hud-readout" for="input-speed">1.00×</output>
+            </div>
+            <input type="range" id="input-speed" name="speed" min="0.25" max="2.0" step="0.05" value="1.0">
+          </div>
+          <div class="hud-slider">
+            <div class="hud-slider-row">
+              <label for="input-time">Timeline</label>
+              <output id="time-readout" class="hud-readout" for="input-time">00.00 / 15.00s</output>
+            </div>
+            <input type="range" id="input-time" name="time" min="0" max="15" step="0.01" value="0">
+          </div>
+        </div>
+        <button type="button" id="btn-invert" class="hud-btn" aria-pressed="false">Invert Polarity [I]</button>
+      </div>
+    </details>
+
+    <details class="hud-section" open>
+      <summary class="hud-heading">Actions &amp; Export</summary>
+      <div class="hud-section-body">
+        <span class="hud-subheading">Export Poster (1080×1350)</span>
+        <div class="hud-grid hud-grid-3" role="group" aria-label="Export poster image formats">
+          <button type="button" id="btn-export" class="hud-btn hud-btn-accent" data-export-format="png">PNG [K]</button>
+          <button type="button" class="hud-btn" data-export-format="jpg">JPG</button>
+          <button type="button" class="hud-btn" data-export-format="webp">WEBP</button>
+          <button type="button" class="hud-btn" data-export-format="pdf">PDF</button>
+          <button type="button" class="hud-btn" data-export-format="svg">SVG</button>
+          <button type="button" id="btn-copy-image" class="hud-btn">COPY</button>
+        </div>
+        <span class="hud-subheading">Studio Transport</span>
+        <div class="hud-grid hud-grid-2">
+          <button type="button" id="btn-play" class="hud-btn" aria-pressed="false">Play/Pause [Space]</button>
+          <button type="button" id="btn-audio" class="hud-btn" aria-pressed="false">Audio [A]</button>
+          <button type="button" id="btn-record" class="hud-btn" aria-pressed="false">Record WebM [V]</button>
+          <button type="button" id="btn-reset" class="hud-btn">Reset Studio [R]</button>
+        </div>
+      </div>
+    </details>
+
+    <footer class="hud-footer">
+      <a class="hud-link" href="demo/showcase.html">Showcase</a>
+      <span class="hud-hint">X MUT · [/] HIST · F FUSE · S SUB · P PAL · L/M/C</span>
+    </footer>
+  </aside>
+</body>
+</html>

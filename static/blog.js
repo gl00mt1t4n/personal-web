@@ -18,4 +18,18 @@ onhashchange = () => {
   show(fromHash());
   document.getElementById(fromHash())?.scrollIntoView({ block: "nearest" });
 };
+const search = document.getElementById("blog-search");
+if (search) {
+  const items = [...document.querySelectorAll(".blog-list > li")];
+  const apply = () => {
+    const q = search.value.trim().toLowerCase();
+    for (const li of items) {
+      const id = li.querySelector("a")?.getAttribute("href")?.slice(1);
+      const body = id ? document.getElementById(id)?.textContent.toLowerCase() || "" : "";
+      li.hidden = !!q && !li.textContent.toLowerCase().includes(q) && !body.includes(q);
+    }
+  };
+  search.addEventListener("input", apply);
+  apply();
+}
 show(fromHash());

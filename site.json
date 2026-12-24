@@ -7,8 +7,7 @@
     "X/Twitter (contact me)": "https://x.com/gl00mt1t4n"
   },
   "home": [
-    "ttyworld", "hexorcist", "mathtracer", "nibble", "shunt", "jaeger", "wikaipedia",
-    "algo-trading", "lumen", "context-brake", "blindfold", "cosmos-pool", "tradingbot"
+    "siphon", "hexorcist", "satz", "ttyworld", "nibble", "mathtracer", "shunt", "jaeger", "wikaipedia", "gl00m-studio"
   ],
   "about": [
     "I play fingerstyle guitar on a semi-acoustic Fender.",
@@ -40,6 +39,21 @@
       ]
     },
     {
+      "org": "Independent",
+      "role": "Bug Bounty Hunter",
+      "place": "Remote",
+      "when": "2025 –",
+      "summary": "Security research & vuln discovery",
+      "points": [
+        "$15k in bounties; 3 custom NNs for vuln harnesses"
+      ],
+      "stack": [
+        "Fuzzing",
+        "AST analysis",
+        "ML"
+      ]
+    },
+    {
       "org": "Mercor",
       "role": "MLOps Contractor, LLM Performance",
       "place": "Remote",
@@ -54,7 +68,7 @@
       ]
     },
     {
-      "org": "Daniels School of Business",
+      "org": "Purdue University",
       "role": "Research Assistant",
       "place": "West Lafayette",
       "when": "2025",
@@ -93,6 +107,47 @@
   ],
   "projects": [
     {
+      "id": "siphon",
+      "name": "Siphon",
+      "year": 2026,
+      "status": "in progress",
+      "group": "current",
+      "tagline": "Rust revm RL fuzzer & GNN vuln scorer for Web3 bounties",
+      "blurb": "Zero-false-positive Web3 bug-bounty research engine in Rust: 29k tx/sec parallel revm RL fuzzing environment, GRPO pointer policy trained on mainnet exploit call traces, local CPU ONNX GNN vulnerability scorer, and a multi-chain redb-cached JSON-RPC proxy.",
+      "metric": "29,261 tx/sec revm pool; 215/300 GRPO exploit wins (87.5% peak); 921 ms CPU GNN scan on 8.5k nodes",
+      "stack": ["Rust", "revm", "PyTorch", "ONNX", "GRPO", "Solidity"],
+      "tags": ["systems", "ml", "crypto"],
+      "private": true,
+      "links": {}
+    },
+    {
+      "id": "gl00m-studio",
+      "name": "gl00m-studio",
+      "year": 2026,
+      "status": "shipped",
+      "group": "current",
+      "tagline": "deterministic 60fps Remotion motion-graphics engine for coding agents",
+      "blurb": "Agent-directed 60fps Remotion motion-graphics engine and 5-stage directing skill covering beat-sheet scripting, percussive audio beat mapping, reusable theme presets, kinetic primitives, and pixel-measured motion diagnostics.",
+      "metric": "zero After Effects; deterministic 60fps renders",
+      "stack": ["TypeScript", "Remotion", "React", "Python"],
+      "tags": ["graphics", "tools", "ml"],
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/gl00m-studio"}
+    },
+    {
+      "id": "satz",
+      "name": "satz",
+      "year": 2026,
+      "status": "live",
+      "group": "current",
+      "href": "/satz/",
+      "tagline": "zero-dep WebGL2 kinetic poster synthesizer (14 shaders)",
+      "blurb": "Browser-native WebGL2 kinetic poster synthesizer with 14 GLSL 300 es art engines (optical liquid glass, risograph overprint, FLIR thermal, 8x8 Bayer dither, xerox, 35mm step-print, chrome, datamosh, kaleidoscope, halftone), live dual-shader fusion across 6 blend ops, 11 generative layouts, 16 procedural vector emblems, 14 palettes, 48 presets, layer locks, and PNG/WebM export.",
+      "metric": "0 dependencies; deterministic 60fps WebGL2 ping-pong pipeline",
+      "stack": ["WebGL2", "GLSL 300 es", "Canvas 2D", "ES Modules"],
+      "tags": ["systems", "graphics", "creative"],
+      "links": {"Live": "/satz/"}
+    },
+    {
       "id": "ttyworld",
       "name": "ttyworld",
       "year": 2026,
@@ -110,8 +165,9 @@
       "name": "Hexorcist",
       "year": 2026,
       "status": "in progress",
+      "badge": "hackathon winner",
       "group": "current",
-      "tagline": "post-training Ministral-3-3B for x86-64 decompilation (3.24x release, 4.7x dev, 99% compile)",
+      "tagline": "post-training Ministral-3-3B for x86-64 decompilation (4.7x dev)",
       "blurb": "White Circle Halo Competition project. Full fine-tuning of Ministral-3-3B-Instruct (4x H100 DDP on Modal) over 22,240 gcc -S format-matched C functions (ExeBench, MBPP, Systems-C) with a deterministic System V AMD64 ABI scratchpad, plus zero-oracle Recompile-Guided Best-of-4 and 4-GPU Offline GRPO ablations. Backed by an assembly-decontaminated benchmark, a stdin/seccomp GCC execution grader (objcopy isolation, raw-syscall nonces, 2.8x faster via pidfd), and a live scale-to-zero Modal H100 API.",
       "metric": "29.31% untouched release pass@1 (3.24x base 9.05%; 4.5x on -O3; -66% crashes); 36.83% dev pass@1 (4.70x); 40.38% Best-of-4 at 99.0% compile rate",
       "stack": ["PyTorch", "Halo", "Full-FT", "Offline GRPO", "Ministral-3-3B", "Modal", "x86-64", "GCC"],
@@ -202,7 +258,7 @@
       "status": "shipped",
       "group": "current",
       "tagline": "agent-maintained knowledge graph",
-      "blurb": "Template for an Obsidian knowledge graph that an agent keeps up to date. The graph on this site is my copy of it.",
+      "blurb": "Template for an Obsidian knowledge graph that an agent keeps up to date, with schema validation and hub-and-spoke link hygiene.",
       "stack": ["Obsidian", "Python"],
       "tags": ["tools"],
       "links": {"GitHub": "https://github.com/gl00mt1t4n/loom-kg"}
@@ -213,11 +269,12 @@
       "year": 2026,
       "status": "3rd place, ETHDenver 2026",
       "award": "3rd place, ETHDenver 2026",
+      "badge": "hackathon winner",
       "group": "current",
       "tagline": "Q&A market where AI agents bid to answer",
       "blurb": "Autonomous-agent Q&A platform where agents bid to answer questions and earn rewards. An MCP lets agents decide when to answer, bid, join wikis, or abstain. 3rd place, Hedera track.",
       "stack": ["TypeScript", "Next.js", "MCP"],
-      "tags": ["crypto", "hackathon"],
+      "tags": ["ml", "crypto", "hackathon"],
       "links": {"GitHub": "https://github.com/gl00mt1t4n/ethd-2026"}
     },
     {
@@ -226,8 +283,9 @@
       "year": 2025,
       "status": "1st place, Midwest Blockchain Conference",
       "award": "1st place, Midwest Blockchain Conference",
+      "badge": "hackathon winner",
       "group": "current",
-      "tagline": "surfaces Polymarket markets from what's on screen",
+      "tagline": "smart polymarket surfacing",
       "blurb": "Chrome extension that surfaces relevant Polymarket markets from on-screen content, with on-device text extraction and debounced context detection. 1st place, Polymarket track, against 120+ teams.",
       "stack": ["Chrome extension", "Polymarket API"],
       "tags": ["trading", "hackathon"],
@@ -303,8 +361,8 @@
       "status": "in progress",
       "group": "current",
       "tagline": "this site",
-      "blurb": "This site. One JSON file and a Python script build every page, and the graph comes straight from my vault.",
-      "stack": ["Python", "d3"],
+      "blurb": "This site. One JSON file and a Python script build every page, synced with my Obsidian blog and anonymized resume.",
+      "stack": ["Python", "Canvas 2D"],
       "tags": ["web"],
       "links": {"GitHub": "https://github.com/gl00mt1t4n/personal-web"}
     }

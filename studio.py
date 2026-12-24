@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import re
 import subprocess
 import time
@@ -22,7 +23,8 @@ import build
 
 BLOG_DIR = build.VAULT_BLOG
 DEPLOY_SH = build.ROOT / "deploy.sh"
-STYLE_CSS = build.ROOT / "static" / "style.css"
+STATIC_DIR = build.ROOT / "static"
+STYLE_CSS = STATIC_DIR / "style.css"
 FM_RE = re.compile(r"^(---\n.*?\n---\n*)", re.S)
 
 HTML = """<!doctype html>
@@ -74,7 +76,7 @@ HTML = """<!doctype html>
   </aside>
   <section class="editor">
     <textarea id="body" placeholder="Write markdown here... (## heading, - bullets, > quote, ```code```, **bold**, *italic*, [[Obsidian Link]])"></textarea>
-    <div class="hint">Ctrl+S saves to Obsidian (Personal/Blog/). [[wikilinks]] link on graph.html and render as plain text on blog.html.</div>
+    <div class="hint">Ctrl+S saves to Obsidian (Personal/Blog/). [[wikilinks]] link inside Obsidian and render as plain text on blog.html.</div>
   </section>
   <section class="preview">
     <article class="prose post" id="preview"></article>
@@ -244,6 +246,13 @@ def make_handler(port: int):
                 self.send_bytes(200, "text/html; charset=utf-8", HTML.encode("utf-8"))
             elif u.path == "/style.css":
                 self.send_bytes(200, "text/css; charset=utf-8", STYLE_CSS.read_bytes())
+            elif u.path.startswith(("/fonts/", "/media/")):
+                target = (STATIC_DIR / u.path.lstrip("/")).resolve()
+                if STATIC_DIR.resolve() in target.parents and target.is_file():
+                    ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+                    self.send_bytes(200, ctype, target.read_bytes())
+                else:
+                    self.send_json(404, {"error": "not found"})
             elif u.path == "/api/posts":
                 posts = [
                     {"stem": p.stem, "published": bool(re.match(r"^\d+\.", p.stem))}

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+cmd="${1:-local}"
+shift || true
+case "$cmd" in
+  local|build)
+    python3 build.py --sync-blog
+    ;;
+  check)
+    python3 build.py --sync-blog
+    python3 test_site.py
+    ;;
+  sync)
+    python3 sync_github.py "$@"
+    ;;
+  serve)
+    port="${1:-8080}"
+    python3 build.py --sync-blog
+    python3 test_site.py
+    echo "Serving local dist/ at http://127.0.0.1:${port}/"
+    exec python3 -m http.server -d dist --bind 127.0.0.1 "$port"
+    ;;
+  prod)
+    exec ./deploy.sh
+    ;;
+  *)
+    echo "Usage: ./site [local | check | sync [--write] | serve [port] | prod]" >&2
+    exit 2
+    ;;
+esac
