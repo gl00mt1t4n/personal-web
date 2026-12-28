@@ -90,7 +90,7 @@ def main() -> int:
             errors.append(f"site.json: pitch domain {d!r} matches 0 projects on Home")
 
     # 2. Built dist/ integrity
-    for required in ("index.html", "projects.html", "blog.html", "resume.pdf", "style.css", "fx.js", "nav.js"):
+    for required in ("index.html", "projects.html", "blog.html", "404.html", "resume.pdf", "style.css", "fx.js", "nav.js", "sky.js", "stars.json", "guitar.txt", "og.png"):
         if not (DIST / required).is_file():
             errors.append(f"dist/: missing required file {required}")
 
@@ -111,6 +111,11 @@ def main() -> int:
             for d in pitch_domains:
                 if not any(d in dom.split() for dom in parser.home_domains):
                     errors.append(f"dist/index.html: pitch domain {d!r} missing from rendered data-domains")
+
+    # Every star name belongs to one star
+    star_names = [n for n in json.loads((DIST / "stars.json").read_text(encoding="utf-8"))["names"] if n]
+    if repeated := sorted({n for n in star_names if star_names.count(n) > 1}):
+        errors.append(f"dist/stars.json: repeated star name(s): {repeated}")
 
     # Detect orphan root-level JS files in dist/
     shipped_js = {p.name for p in DIST.glob("*.js")}

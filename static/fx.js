@@ -13,16 +13,22 @@ const PALETTES = [
   { name: "signal", accent: "#ff6fae", stops: [[244, 63, 94], [251, 113, 133], [253, 164, 175]] },
   { name: "mono", accent: "#e6e6e6", stops: [[113, 113, 122], [196, 196, 204], [244, 244, 245]] },
 ];
-let w = 0, h = 0, time = 0, palette = Math.floor(Math.random() * PALETTES.length);
-const cue = Object.assign(document.createElement("button"), { id: "life-cue", type: "button", title: "Press R to cycle palette" });
+let w = 0, h = 0, time = 0, palette = PALETTES.findIndex((p) => p.name === "mono");
+let trailOn = false; // whether the cursor trail is drawn. Life always runs underneath, because the horizon shows its cell counts
+const cue = Object.assign(document.createElement("div"), { id: "life-cue" });
+const lifeCue = Object.assign(document.createElement("button"), { type: "button", title: "Show or hide the Game of Life cursor trail (L)" });
+const paletteCue = Object.assign(document.createElement("button"), { type: "button", title: "Change the accent colour (R)" });
+cue.append(lifeCue, paletteCue);
 document.body.append(cue);
-const syncAccent = () => {
+const syncCues = () => {
   const { name, accent } = PALETTES[palette];
   document.documentElement.style.setProperty("--life-accent", accent);
   document.documentElement.dataset.lifePalette = name;
-  cue.innerHTML = `<kbd>R</kbd>${name}`;
+  lifeCue.innerHTML = `<kbd>L</kbd>life: ${trailOn ? "on" : "off"}`;
+  lifeCue.ariaPressed = String(trailOn);
+  paletteCue.innerHTML = `<kbd>R</kbd>${name}`;
 };
-syncAccent();
+syncCues();
 const ptr = { x: -1e4, y: -1e4, in: false };
 let lastMove = -Infinity;
 const CELL = 7; // Life grid size in CSS px; text cutouts snap to it
@@ -51,10 +57,26 @@ const near = (x, y, r) => (ptr.in && performance.now() - lastMove < 90 ? smooth(
 // Curated 3-stop palettes tuned for #000. One opaque fill per age bucket, cached until C/R or restore;
 // each square's alpha goes through globalAlpha instead of a fresh colour string.
 let fills = [];
+// Stops blend in OKLab, so the midtones between two hues stay bright instead of greying out.
+const toLab = (rgb) => {
+  const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+};
+const toRgb = ([L, a, b]) => {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map((v) => { v = Math.min(1, Math.max(0, v)); return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); });
+};
 const lerpStop = (stops, t) => {
   const s = Math.min(1, Math.max(0, t)) * 2, i = s >= 1 ? 1 : 0, f = s - i;
-  const a = stops[i], b = stops[i + 1];
-  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`;
+  const a = toLab(stops[i]), b = toLab(stops[i + 1]);
+  return `rgb(${toRgb(a.map((v, k) => v + (b[k] - v) * f)).join()})`;
 };
 const fill = (hue) => (fills[hue] ??= lerpStop(PALETTES[palette].stops, hue / 270));
 const noise = (x, y, t) => Math.sin(x * 0.004 + t * 0.2) + Math.sin(y * 0.005 - t * 0.15) + Math.sin((x + y) * 0.003 + t * 0.1);
@@ -70,6 +92,7 @@ const windAngle = (x, y) => {
 function lifeBoard(S) {
   const b = {
     S, cols: 0, rows: 0, g: null, age: null, heat: null, glow: null, hue: null,
+    pure: 0, // generations left of plain B3/S23: no warmth limits, no wind (the 404 digits)
     build() {
       b.cols = Math.ceil(w / S); b.rows = Math.ceil(h / S); const n = b.cols * b.rows;
       b.g = new Uint8Array(n); b.age = new Uint16Array(n); b.heat = new Float32Array(n);
@@ -89,7 +112,7 @@ function lifeBoard(S) {
       for (let i = 0; i < b.heat.length; i++) if ((b.heat[i] *= k) > 0.001) hot = true;
       return hot;
     },
-    mask(i) { return b.heat[i]; },
+    mask(i) { return b.pure ? 1 : b.heat[i]; },
     set(x, y) { const c = Math.floor(x / S), r = Math.floor(y / S); if (c >= 0 && r >= 0 && c < b.cols && r < b.rows) b.g[r * b.cols + c] = 1; },
     seed(x, y) { for (let i = 0, n = 2 + (Math.random() < 0.5); i < n; i++) b.set(x + (Math.random() - 0.5) * 4 * S, y + (Math.random() - 0.5) * 4 * S); },
     quiet(x, y) {
@@ -124,6 +147,7 @@ function lifeBoard(S) {
         lit++;
         if (on) b.hue[i] = Math.min(b.age[i], 30) * 9;
         const glow = (b.glow[i] = v + ((on ? 1 : 0) - v) * (on ? kIn : kOut));
+        if (!trailOn && !b.pure) continue;
         if (holesDirty) measureHoles();
         if (blocked[i]) continue;
         const x = (i % b.cols) * S, y = Math.floor(i / b.cols) * S, m = Math.min(1, b.mask(i) * 1.5);
@@ -138,12 +162,18 @@ function lifeBoard(S) {
 
 // After each generation the board moves one cell downwind, so colonies drift and smear along the flow.
 // With no live or fading squares and no warmth left, the board sleeps: nothing can change until the next stamp.
-// Minimal 3x5 pixel bitmap glyphs for palette names stamped into the Life board on R/C.
+// Minimal 3x5 pixel bitmap glyphs for palette names stamped into the Life board on R.
 const GLYPHS = {
   A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [3, 4, 4, 4, 3], E: [7, 4, 6, 4, 7],
   G: [3, 4, 5, 5, 3], H: [5, 5, 7, 5, 5], I: [7, 2, 2, 2, 7], L: [4, 4, 4, 4, 7],
   M: [5, 7, 5, 5, 5], N: [6, 5, 5, 5, 5], O: [2, 5, 5, 5, 2], P: [6, 5, 6, 4, 4],
   R: [6, 5, 6, 5, 5], S: [3, 4, 2, 1, 6], T: [7, 2, 2, 2, 2],
+};
+// The 404 digits, each pixel 3x2 cells. Found by search: with these shapes and this gap, plain Conway rules
+// leave no live cell after exactly 41 generations. Changing any of it usually leaves survivors.
+const EPITAPH = {
+  glyphs: [["#.#", "#.#", "#.#", "###", "..#"], [".##.", "#..#", "#..#", "#..#", ".##."], ["#.#", "#.#", "#.#", "###", "..#"]],
+  sx: 3, sy: 2, gap: 7, generations: 41,
 };
 
 function windBlownLife() {
@@ -164,24 +194,59 @@ function windBlownLife() {
       L.g[idx] = 0; L.age[idx] = 0; L.heat[idx] = 0; L.glow[idx] = 0;
     }
   };
+  // The horizon is a histogram: under each Life column the dither reaches one row deeper per living cell.
+  const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 4x4 Bayer
+  let rule = null, drawn = "", first = 0, n = 0; // measured by placeRule, so that drawing never forces a layout
+  const placeRule = () => {
+    rule = document.getElementById("horizon");
+    if (!rule) return;
+    const box = rule.parentElement.getBoundingClientRect();
+    first = Math.round(box.left / L.S); n = Math.floor(box.width / L.S);
+    rule.width = n * L.S; rule.height = 14; drawn = "";
+    drawRule();
+  };
+  const drawRule = () => {
+    if (!rule?.isConnected) return;
+    const alive = new Uint16Array(n); // stays flat while the 404 digits run just below it
+    if (!L.pure) for (let r = 0; r < L.rows; r++) for (let c = 0; c < n; c++) alive[c] += L.g[r * L.cols + first + c] || 0;
+    const accent = PALETTES[palette].accent, key = accent + alive.join();
+    if (key === drawn) return;
+    drawn = key;
+    const c = rule.getContext("2d");
+    c.clearRect(0, 0, rule.width, rule.height);
+    for (let x = 0; x < rule.width; x += 2) {
+      const count = Math.min(6, alive[Math.floor(x / L.S)]);
+      c.fillStyle = count ? accent : "#5c5c60";
+      c.fillRect(x, 0, 2, 2);
+      for (let j = 1; j <= Math.max(1, count); j++) if ((count ? 0.6 : 0.3) > (DITHER[(j % 4) * 4 + (x / 2) % 4] + 0.5) / 16) c.fillRect(x, j * 2, 2, 2);
+    }
+  };
   return {
+    placeRule,
     isAsleep() { return asleep; },
+    stampEpitaph(box) {
+      asleep = false; hold = 1.2; acc = 0; L.pure = EPITAPH.generations;
+      let c0 = Math.max(4, Math.round(box.left / L.S));
+      const r0 = Math.round(box.top / L.S) + 2;
+      for (const glyph of EPITAPH.glyphs) {
+        glyph.forEach((row, y) => [...row].forEach((ch, x) => {
+          if (ch !== "#") return;
+          for (let dy = 0; dy < EPITAPH.sy; dy++) for (let dx = 0; dx < EPITAPH.sx; dx++) {
+            const c = c0 + x * EPITAPH.sx + dx, r = r0 + y * EPITAPH.sy + dy;
+            if (c < L.cols && r < L.rows) L.g[r * L.cols + c] = L.glow[r * L.cols + c] = 1;
+          }
+        }));
+        c0 += glyph[0].length * EPITAPH.sx + EPITAPH.gap;
+      }
+      wake();
+    },
     stampWord(word) {
       if (!L.g) return;
       asleep = false; hold = 0.32; acc = 0;
       const chars = word.toUpperCase().split("").filter((ch) => GLYPHS[ch]);
       if (!chars.length) return;
       const wCols = chars.length * 4 - 1;
-      const intro = document.querySelector(".intro");
-      let c0, r0;
-      if (intro) {
-        const ir = intro.getBoundingClientRect();
-        c0 = Math.max(2, Math.min(L.cols - wCols - 2, Math.floor(ir.right / CELL) - wCols));
-        r0 = Math.max(2, Math.floor((ir.top + ir.height / 2) / CELL) - 2);
-      } else {
-        c0 = Math.max(2, L.cols - wCols - 8);
-        r0 = Math.max(2, L.rows - 13);
-      }
+      const c0 = Math.max(2, L.cols - wCols - 8), r0 = Math.max(2, L.rows - 13);
       const box = { c0, r0, c1: c0 + wCols, r1: r0 + 5 };
       wipeBox(lastBox);
       wipeBox(box);
@@ -204,6 +269,7 @@ function windBlownLife() {
         }
       }
       L.drawCells(0.45, 0, onGraph ? 0.5 : 1);
+      if (!still) drawRule();
       wake();
     },
     // Resizes keep the trail: mobile browsers resize the viewport whenever the address bar hides or shows during a scroll.
@@ -224,6 +290,7 @@ function windBlownLife() {
       }
     },
     move(x0, y0, x1, y1) {
+      if (!trailOn && L.pure) return; // hidden trail: keep it out of the 404 digits, which are drawn
       asleep = false; wake();
       const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (L.S * 1.25)));
       for (let i = 0; i <= steps; i++) {
@@ -237,8 +304,9 @@ function windBlownLife() {
       if (hold > 0) { hold -= dt; }
       else { acc += dt; step = acc > 0.12 && !still; if (step) acc = 0; }
       const hot = L.warm(dt);
-      if (step) {
-        L.step();
+      if (step) L.step();
+      if (step && L.pure) L.pure--;
+      else if (step) {
         const { cols, rows, g } = L;
         scratchG.fill(0); scratchAge.fill(0);
         for (let i = 0; i < g.length; i++) if (g[i]) {
@@ -250,16 +318,20 @@ function windBlownLife() {
         L.g = scratchG; scratchG = g;
         const oldAge = L.age; L.age = scratchAge; scratchAge = oldAge;
       }
-      if (!onGraph && ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
+      if (step) drawRule();
+      if (!onGraph && !L.pure && ptr.in && performance.now() - lastMove >= 90) L.quiet(ptr.x, ptr.y);
       // no afterimage: only live (and just-faded) squares are drawn. Warmth ≤ 0.001 is below every rule threshold and draws invisibly.
-      if (!L.drawCells(0.45, dt, onGraph ? 0.5 : 1) && !hot) { L.heat.fill(0); asleep = true; }
+      if (!L.drawCells(0.45, dt, onGraph ? 0.5 : 1) && !hot) { L.heat.fill(0); L.pure = 0; asleep = true; }
+      if (still && L.pure) asleep = true; // reduced motion: the 404 digits stay put
     },
   };
 }
 
 const effect = windBlownLife();
 const resize = () => {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  // Squares sit on whole CSS pixels, so on whole-number screen scales a 1x canvas scaled up without smoothing looks identical.
+  const whole = Number.isInteger(devicePixelRatio), dpr = whole ? 1 : Math.min(devicePixelRatio, 2);
+  canvas.style.imageRendering = whole ? "pixelated" : "";
   w = innerWidth; h = innerHeight;
   canvas.width = w * dpr; canvas.height = h * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -276,11 +348,26 @@ const markHoles = () => { holesDirty = true; };
 function measureHoles() {
   holesDirty = false;
   const rects = [], range = document.createRange();
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => {
+      if (n.nodeType === 3) return n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      if (n.hidden || n.matches(".sprite, script")) return NodeFilter.FILTER_REJECT;
+      if (n.matches(".project")) { // most of the Projects page is off screen
+        const r = n.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > h) return NodeFilter.FILTER_REJECT;
+      }
+      return NodeFilter.FILTER_SKIP;
+    },
   });
   for (let n; (n = walker.nextNode());) { range.selectNodeContents(n); rects.push(...range.getClientRects()); }
   for (const el of document.querySelectorAll("input, button")) rects.push(el.getBoundingClientRect());
+  const sprite = document.querySelector(".sprite:not([hidden])");
+  if (sprite?.textContent) { // block the drawing's ink, not its box, so cells run right up to the silhouette
+    const r = sprite.getBoundingClientRect(), lines = sprite.textContent.split("\n"), size = parseFloat(getComputedStyle(sprite).fontSize);
+    lines.forEach((line, y) => {
+      for (const m of line.matchAll(/\S+(?: \S+)*/g)) rects.push(new DOMRect(r.left + m.index * size * 0.6, r.top + y * size, m[0].length * size * 0.6, size));
+    });
+  }
   for (const ul of document.querySelectorAll(".points, .prose ul")) { // list bullets are markers, not text: block their gutter
     const r = ul.getBoundingClientRect(), li = ul.firstElementChild?.getBoundingClientRect();
     if (li) rects.push(new DOMRect(r.left, r.top, li.left - r.left, r.height));
@@ -298,30 +385,36 @@ addEventListener("resize", markHoles);
 addEventListener("scroll", markHoles, { passive: true });
 const isWidgetNode = (n) => {
   const el = n?.nodeType === 1 ? n : n?.parentElement;
-  return !!el?.closest?.("#ascii-rule, .search-r110, .rubik-mini, #life-cue");
+  return !!el?.closest?.("#horizon, .search-wrap, .rubik-mini, #life-cue");
 };
 new MutationObserver((records) => {
   if (records.every((r) => isWidgetNode(r.target))) return;
   markHoles();
   onGraph = !!document.querySelector("canvas[data-graph]");
-}).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
+}).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
 document.fonts?.ready.then(markHoles);
 const cyclePalette = () => {
   palette = (palette + 1) % PALETTES.length;
   fills = [];
-  syncAccent();
+  syncCues();
   effect.stampWord(PALETTES[palette].name);
 };
-cue.addEventListener("click", cyclePalette);
+const toggleLife = () => {
+  trailOn = !trailOn;
+  syncCues();
+};
+paletteCue.addEventListener("click", cyclePalette);
+lifeCue.addEventListener("click", toggleLife);
 addEventListener("keydown", (ev) => {
   if (ev.target.closest("input, textarea, select, [contenteditable]") || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.key === "r") cyclePalette();
+  if (ev.key === "l") toggleLife();
 });
 // Session storage survives native page navigation without changing the site's routing.
 const memoryKey = "site-life-v1";
 function save() {
   try {
-    sessionStorage.setItem(memoryKey, JSON.stringify({ ...effect.snapshot(), time, palette }));
+    sessionStorage.setItem(memoryKey, JSON.stringify({ ...effect.snapshot(), time, palette, trailOn }));
   } catch (error) {
     console.warn("Life trail could not be saved.", error);
   }
@@ -340,7 +433,7 @@ function restore(consume = true) {
         && Number.isInteger(cell[0]) && Number.isInteger(cell[1])
         && (cell[2] === 0 || cell[2] === 1) && cell[3] >= 0 && cell[4] >= 0)) return;
     effect.restore(saved);
-    time = saved.time; palette = saved.palette; fills = []; syncAccent();
+    time = saved.time; palette = saved.palette; trailOn = saved.trailOn === true; fills = []; syncCues();
     ptr.in = false; lastMove = -Infinity;
   } catch (error) {
     console.warn("Life trail could not be restored.", error);
@@ -359,22 +452,26 @@ function wake() {
 }
 resize();
 restore(true);
-if (!still && !onGraph && document.querySelector(".intro")) {
-  requestAnimationFrame(() => effect.stampWord(PALETTES[palette].name));
-}
+const epitaph = document.querySelector(".epitaph");
+if (epitaph) effect.stampEpitaph(epitaph.getBoundingClientRect());
 addEventListener("pageshow", (ev) => {
   if (ev.persisted) {
     restore(false);
     wake();
   }
 });
-// Unified, leak-free SPA-safe page bindings + single shared 75ms ticker (survives all nav.js swaps).
-const COARSE = matchMedia("(pointer: coarse)").matches;
-const SHADES = " ··░▒▓";
+// Unified, leak-free SPA-safe page bindings (survive all nav.js swaps).
 let boundNav = null, prevNavX = null, prevNavW = null;
-let asciiT = 0, tickerTick = 0;
-let r110 = [0,0,0,1,0,0,1,1,0,1,0,0,0,1,0,1,1,0,0,1,0,0,1,0,1,1,0,0,1,0,0,0];
-let rubikFace = [0,1,0,2,0,1,0,2,1];
+let r110 = [];
+
+// One generation of Rule 110 on a ring as wide as the input, in the same 5px squares as Life.
+const drawR110 = (strip) => {
+  const n = Math.floor(strip.parentElement.clientWidth / CELL);
+  r110 = r110.length === n
+    ? r110.map((v, i) => (110 >> ((r110[(i - 1 + n) % n] << 2) | (v << 1) | r110[(i + 1) % n])) & 1)
+    : Array.from({ length: n }, () => +(Math.random() < 0.5));
+  strip.innerHTML = `<path d="${r110.map((v, i) => (v ? `M${i * CELL + 1} 0h5v5h-5z` : "")).join("")}"/>`;
+};
 
 const bindPage = () => {
   // 1. Sliding nav underline
@@ -382,11 +479,11 @@ const bindPage = () => {
   if (nav && nav !== boundNav) {
     boundNav = nav;
     const moveBar = (a) => {
-      if (!a) return;
-      prevNavX = `${a.offsetLeft}px`; prevNavW = `${a.offsetWidth}px`;
+      if (a) prevNavX = `${a.offsetLeft}px`;
+      prevNavW = `${a ? a.offsetWidth : 0}px`; // no current page (404): the bar only shows on hover
       nav.style.setProperty("--nav-x", prevNavX); nav.style.setProperty("--nav-w", prevNavW);
     };
-    const active = () => nav.querySelector("a[aria-current]") || nav.querySelector("a");
+    const active = () => nav.querySelector("a[aria-current]");
     if (prevNavX !== null) {
       nav.style.setProperty("--nav-x", prevNavX); nav.style.setProperty("--nav-w", prevNavW);
       nav.classList.add("has-slider");
@@ -416,39 +513,15 @@ const bindPage = () => {
     });
   }
 
-  // 3. Flowing tree cursor spine (desktop, supports 1-col and 2-col grids)
-  if (!COARSE) {
-    document.querySelectorAll(".tree").forEach((tree) => {
-      if (tree.dataset.fxBound) return;
-      tree.dataset.fxBound = "1";
-      const padTop = parseFloat(getComputedStyle(tree).paddingTop) || 0;
-      tree.addEventListener("mouseover", (ev) => {
-        const li = ev.target.closest(".tree > li");
-        if (!li || li.parentElement !== tree) return;
-        const tr = tree.getBoundingClientRect();
-        const lr = li.getBoundingClientRect();
-        const branchH = parseFloat(getComputedStyle(li, "::before").height) || 18;
-        tree.style.setProperty("--trace-x", `${lr.left - tr.left}px`);
-        tree.style.setProperty("--trace-y", `${Math.max(0, lr.top - tr.top - padTop + branchH)}px`);
-        tree.style.setProperty("--trace-on", "1");
-      });
-      tree.addEventListener("mouseleave", () => {
-        tree.style.setProperty("--trace-on", "0");
-        tree.style.setProperty("--trace-y", "0px");
-      });
-    });
+  // 3. Horizon: live-cell count per Life column
+  const horizon = document.getElementById("horizon");
+  if (horizon && !horizon.dataset.fxBound) {
+    horizon.dataset.fxBound = "1";
+    effect.placeRule();
   }
 
-  // 4. Home 1-line ASCII divider
-  const split = document.querySelector(".split");
-  if (split && !split.querySelector("#ascii-rule") && !still) {
-    const rule = Object.assign(document.createElement("div"), { id: "ascii-rule" });
-    rule.setAttribute("aria-hidden", "true");
-    split.prepend(rule);
-  }
-
-  // 5. Home intro domain highlight ("systems, ml, quant") — driven by data-domains from build.py
-  const introP = document.querySelector(".intro p");
+  // 4. Home intro domain highlight ("systems, ml, quant") — driven by data-domains from build.py
+  const introP = document.querySelector(".home .lede p");
   if (introP && !introP.dataset.fxBound) {
     introP.dataset.fxBound = "1";
     introP.innerHTML = introP.textContent.replace(/\b(systems|ml|quant)\b/gi, (m) => `<span class="intro-tag" data-domain="${m.toLowerCase()}">${m}</span>`);
@@ -463,32 +536,22 @@ const bindPage = () => {
     });
   }
 
-  // 6. Blog automated 3x3 Rubik's pixel cube beside "10.5s" (bigger, spaced out, non-interactive)
-  if (!still) {
-    for (const p of document.querySelectorAll(".blog-head p, main p")) {
-      if (!p.textContent.includes("10.5s") || p.querySelector(".rubik-mini")) continue;
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("class", "rubik-mini");
-      svg.setAttribute("width", "20"); svg.setAttribute("height", "20");
-      svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("aria-hidden", "true");
-      p.append(svg);
-    }
-  }
-
-  // 7. Rule 110 underline on #directory-search and #blog-search
+  // 5. Rule 110 underline on #directory-search and #blog-search
   for (const input of document.querySelectorAll("#directory-search, #blog-search")) {
     if (!input.parentElement.classList.contains("search-wrap") && !still) {
       const wrap = Object.assign(document.createElement("span"), { className: "search-wrap" });
       input.parentNode.insertBefore(wrap, input);
       wrap.append(input);
-      const strip = Object.assign(document.createElement("span"), { className: "search-r110" });
+      const strip = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      strip.setAttribute("class", "search-r110");
       strip.setAttribute("aria-hidden", "true");
       wrap.append(strip);
+      drawR110(strip);
     }
   }
 };
 
-// Single debounced MutationObserver + single shared ticker (zero timer/listener leaks).
+// Single debounced MutationObserver (zero timer/listener leaks).
 let bindQueued = false;
 const scheduleBind = () => {
   if (bindQueued) return;
@@ -497,48 +560,21 @@ const scheduleBind = () => {
 };
 bindPage();
 new MutationObserver((records) => {
-  if (records.every((r) => isWidgetNode(r.target))) return;
+  if (records.every((r) => isWidgetNode(r.target) || r.target.matches(".sprite"))) return;
   scheduleBind();
 }).observe(document.body, { childList: true, subtree: true });
-addEventListener("resize", () => {
-  if (!boundNav) return;
-  const a = boundNav.querySelector("a[aria-current]") || boundNav.querySelector("a");
+const remeasure = () => {
+  effect.placeRule();
+  const a = boundNav?.querySelector("a[aria-current]");
   if (a) { boundNav.style.setProperty("--nav-x", `${a.offsetLeft}px`); boundNav.style.setProperty("--nav-w", `${a.offsetWidth}px`); }
-});
+};
+addEventListener("resize", remeasure);
+document.fonts?.ready.then(remeasure); // link widths change once Geist loads
 
 if (!still) {
-  const tickWidgets = () => {
-    if (document.hidden) return;
-    tickerTick++;
-    const rule = document.getElementById("ascii-rule");
-    if (rule) {
-      asciiT += 0.065;
-      const cols = Math.max(20, Math.floor(rule.parentElement.clientWidth / 6.65));
-      let row = "";
-      for (let i = 0; i < cols; i++) {
-        const x = i / cols;
-        const v = 0.5 + 0.5 * Math.sin(x * 16 - asciiT * 1.1) * Math.cos(x * 6 + asciiT * 0.45);
-        row += SHADES[Math.min(SHADES.length - 1, Math.floor(v * SHADES.length))];
-      }
-      rule.textContent = row;
-    }
-    if (tickerTick % 5 === 0) {
-      const strip = document.querySelector(".search-r110");
-      if (strip && !strip.parentElement.contains(document.activeElement)) {
-        r110 = r110.map((_, i) => (110 >> ((r110[(i - 1 + r110.length) % r110.length] << 2) | (r110[i] << 1) | r110[(i + 1) % r110.length])) & 1);
-        strip.textContent = r110.map((v) => (v ? "▪" : "·")).join("");
-      }
-    }
-    if (tickerTick % 16 === 1) {
-      const cube = document.querySelector(".rubik-mini");
-      if (cube) {
-        rubikFace = [rubikFace[6], rubikFace[3], rubikFace[0], rubikFace[7], rubikFace[4], rubikFace[1], rubikFace[8], rubikFace[5], rubikFace[2]];
-        rubikFace[tickerTick % 9] = (rubikFace[0] + 1) % 3;
-        cube.innerHTML = rubikFace.map((v, i) => `<rect x="${(i % 3) * 7}" y="${Math.floor(i / 3) * 7}" width="5.4" height="5.4" fill="${v === 0 ? "var(--accent)" : v === 1 ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.12)"}"/>`).join("");
-      }
-    }
-  };
-  tickWidgets();
-  setInterval(tickWidgets, 75);
+  setInterval(() => {
+    const strip = document.querySelector(".search-r110");
+    if (!document.hidden && strip && !strip.parentElement.contains(document.activeElement)) drawR110(strip);
+  }, 375);
 }
 wake();

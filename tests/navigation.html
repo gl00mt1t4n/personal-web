@@ -37,7 +37,7 @@ try {
   // [link to click, path the page should end on, page-specific check]
   const hops = [
     ['nav a[href$="projects.html"]', '/dist/projects.html', () => !doc().querySelector('[data-filters]').hidden],
-    ['nav a[href$="blog.html"]', '/dist/blog.html', () => doc().querySelector('main h1')?.textContent === 'Mini blog'],
+    ['nav a[href$="blog.html"]', '/dist/blog.html', () => doc().querySelector('.lede h1')?.textContent === 'Mini blog'],
     ['nav a[href$="index.html"]', '/dist/index.html', () => doc().body.classList.contains('home')],
   ];
   for (const [selector, path, pageReady] of hops) {
@@ -53,9 +53,9 @@ try {
         const bullets = row.querySelectorAll('.points > li').length;
         return bullets >= 2 && bullets <= 3;
       }), 'projects need two or three bullets');
-      search.value = 'Rust';
+      search.value = 'ed25519';
       search.dispatchEvent(new frame.contentWindow.Event('input'));
-      assert(visible().length === 1 && visible()[0].id === 'rfq-coordinator', 'Rust search did not isolate RFQ');
+      assert(visible().length === 1 && visible()[0].id === 'rfq-coordinator', 'ed25519 search did not isolate RFQ');
       search.value = 'no-such-project-xyz';
       search.dispatchEvent(new frame.contentWindow.Event('input'));
       assert(!visible().length && !doc().querySelector('#directory-empty').hidden, 'empty search state failed');

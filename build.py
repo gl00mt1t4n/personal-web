@@ -28,6 +28,7 @@ NAV = [("Home", "index.html"), ("Projects", "projects.html"), ("Mini blog", "blo
 VAULT_BLOG = VAULT / "Personal" / "Blog"
 POSTS = VAULT_BLOG if VAULT_BLOG.is_dir() else ROOT / "posts"  # numbered *.md publish; unnumbered stay drafts
 GROUPS = ("current", "archive")
+ORIGIN = "https://gl00m.dev"  # link previews need absolute image URLs
 DOMAIN_MAP = {"systems": "systems", "ml": "ml", "quant": "quant", "trading": "quant"}
 
 
@@ -35,16 +36,20 @@ def project_domains(p: dict) -> str:
     return " ".join(sorted({DOMAIN_MAP[t] for t in p.get("tags", []) if t in DOMAIN_MAP}))
 
 
-def page(title: str, current: str, body: str, scripts: tuple[str, ...] = (), root: str = "", desc: str = "") -> str:
-    """root is the path back to the site root ("../" for pages one folder down)."""
+def page(title: str, current: str, body: str, scripts: tuple[str, ...] = (), root: str = "", desc: str = "", lede: str = "") -> str:
+    """Every page gets the same header: name, links and nav, one large line (lede), then the horizon.
+
+    root is the path back to the site root ("../" for pages one folder down, "/" for a page served at any path).
+    """
     nav = "".join(
         f'<a href="{root}{href}"{" aria-current=page" if href == current else ""}>{label}</a>' for label, href in NAV
     )
-    js = "".join(f'<script type="module" src="{root}{src}?v={V}"></script>' for src in ("fx.js", *scripts, "nav.js"))
+    js = "".join(f'<script type="module" src="{root}{src}?v={V}"></script>' for src in ("fx.js", *scripts, "nav.js", "sky.js"))
     home = current == "index.html"
     brand = f'<a class="brand" href="{root}index.html"{" aria-current=page" if home else ""}>{e(site["name"])}</a>'
-    if home:  # the name is the page heading on home, with profile links beside it
-        brand = f'<div class="brand-row"><h1>{brand}</h1><span class="brand-links">{links_html(site["links"])}</span></div>'
+    if home:  # elsewhere the lede is the page heading
+        brand = f"<h1>{brand}</h1>"
+    links = links_html({k: u if u.startswith(("http", "/")) else root + u for k, u in site["links"].items()})
     fit = current == "blog.html"  # one screen; the page's own panels scroll
     footer = "" if home or fit else f'<footer>{e(site["name"])}, 2026</footer>'
     d = desc or site["pitch"]
@@ -58,14 +63,23 @@ def page(title: str, current: str, body: str, scripts: tuple[str, ...] = (), roo
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(d)}">
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{ORIGIN}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="gl00m, under a dithered night sky with one bright star">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{ORIGIN}/og.png">
 <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
 <link rel="preload" href="{root}fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{root}fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{root}style.css?v={V}">
 </head>
 <body{' class="home"' if home else ' class="fit"' if fit else ""}>
-<header class="top">{brand}<nav aria-label="primary">{nav}</nav></header>
+<header class="top">
+<div class="masthead"><div class="brand-row">{brand}<span class="brand-links">{links}</span></div><nav aria-label="primary">{nav}</nav></div>
+<div class="lede">{lede}</div>
+<div class="horizon"><canvas id="horizon" aria-hidden="true"></canvas></div>
+</header>
 <main>{body}</main>
 {footer}
 {js}
@@ -222,9 +236,10 @@ def xp_row(x: dict, idx: int = 0) -> str:
     stack = f'<span class="stack">{" · ".join(map(e, x["stack"]))}</span>' if x["stack"] else ""
     title = ", ".join(e(t) for t in (x["role"], x.get("team")) if t)
     return f"""<li style="--i:{idx}">
-<div class="xp-title"><b>{e(x["org"])}</b> · {title}<span class="when">, {e(x["when"])}</span></div>
+<span class="when">{e(x["when"])}</span>
+<div><div class="xp-title"><b>{e(x["org"])}</b> · {title}</div>
 <div class="xp-sub"><span class="summary">{e(x["summary"])}</span>{stack}</div>
-{points}
+{points}</div>
 </li>"""
 
 
@@ -233,7 +248,7 @@ def home_row_links(p: dict) -> str:
     if live := p.get("links", {}).get("Live"):
         parts.append(f'<a class="live-link" href="{e(live)}"{no_pjax(live)}>live</a>')
     parts.append(f'<a href="projects.html#{e(p["id"])}">info</a>')
-    return f'<span class="meta row-links">{" ".join(parts)}</span>'
+    return f'<span class="row-links">{" ".join(parts)}</span>'
 
 
 def project_list(projects: list[dict]) -> str:
@@ -245,10 +260,17 @@ def project_list(projects: list[dict]) -> str:
         badge = f'<span class="badge">[{e(p["badge"])}]</span>' if p.get("badge") else ""
         rows.append(
             f'<li style="--i:{i}" data-pid="{e(p["id"])}" data-domains="{e(project_domains(p))}">'
-            f'<div class="row-head"><span><a class="project-link" href="{e(href)}"{no_pjax(href)}><b>{e(p["name"])}</b></a>{badge}{priv} '
-            f'<span class="meta">{e(p["tagline"])}</span></span>{home_row_links(p)}</div></li>'
+            f'<div class="row-head"><span><a class="project-link" href="{e(href)}"{no_pjax(href)}><b>{e(p["name"])}</b></a>{badge}{priv}</span>'
+            f'{home_row_links(p)}</div><p class="tagline">{e(p["tagline"])}</p></li>'
         )
-    return f'<ul class="tree">{"".join(rows)}</ul>'
+    return f'<ul class="tree home-projects">{"".join(rows)}</ul>'
+
+
+def easter_eggs() -> str:
+    """The trigger after Home's intro and its panel. eggs.js opens it."""
+    rows = "".join(f"<dt>{e(name)}</dt><dd>{inline(text)}</dd>" for name, text in site["eggs"].items())
+    return f"""<div class="eggs-wrap"><button class="eggs" type="button" aria-label="easter eggs" aria-expanded="false" aria-controls="eggs">✦<span>easter eggs</span></button>
+<div class="eggs-panel" id="eggs" role="group" aria-label="Easter eggs" hidden><dl>{rows}</dl></div></div>"""
 
 
 def slug(text: str) -> str:
@@ -294,7 +316,7 @@ def blog() -> str:
         for i, p in zip(ids, posts)
     )
     bio = "".join(f"<p>{e(par)}</p>" for par in site["about"])
-    return f'<div class="blog"><div class="blog-side"><div class="blog-head"><h1>Mini blog</h1>{bio}</div><input id="blog-search" type="search" placeholder="Search posts" aria-label="Search posts"><ul class="rows blog-list">{titles}</ul></div><div class="viewer">{bodies}</div></div>'
+    return f'<div class="blog"><div class="blog-side"><div class="blog-head">{bio}</div><input id="blog-search" type="search" placeholder="Search posts" aria-label="Search posts"><ul class="blog-list">{titles}</ul></div><div class="viewer"><pre class="sprite" role="img" aria-label="A semi-acoustic guitar drawn in ASCII" hidden></pre><canvas class="sprite-sky" aria-hidden="true"></canvas>{bodies}</div></div>'
 
 
 
@@ -337,9 +359,6 @@ def main() -> None:
         sys.exit(f"site.json: home lists unknown project ids {missing}")
     featured = [by_id[i] for i in site["home"]]
     home = f"""
-<section class="intro">
-{markdown(site["pitch"])}
-</section>
 <div class="split">
 <section>
 <h2>Experience</h2>
@@ -354,12 +373,9 @@ def main() -> None:
     home_set = set(site["home"])
     ordered = featured + [p for g in GROUPS for p in projects if p["group"] == g and p["id"] not in home_set]
     directory = f"""
-<section class="directory-heading">
-<h1>Projects</h1>
 <div class="filters" data-filters hidden>
 <input id="directory-search" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" spellcheck="false">
 </div>
-</section>
 <p class="muted" id="directory-empty" hidden>No projects match.</p>
 <ul class="tree project-index">{"".join(entry(p) for p in ordered)}</ul>"""
 
@@ -369,11 +385,14 @@ def main() -> None:
 </section>"""
 
     name = site["name"]
-    not_found = '<section class="prose"><h1>404</h1><p class="muted">Nothing here.</p><p><a href="index.html">← Home</a></p></section>'
-    (DIST / "index.html").write_text(page(name, "index.html", home))
-    (DIST / "projects.html").write_text(page(f"Projects · {name}", "projects.html", directory, ("directory.js",)))
-    (DIST / "blog.html").write_text(page(f"Mini blog · {name}", "blog.html", about, ("blog.js",)))
-    (DIST / "404.html").write_text(page(f"404 · {name}", "", not_found))
+    not_found = (
+        '<section class="not-found"><div class="epitaph" aria-hidden="true"></div>'
+        "<p>This page died of natural causes (Conway's rules).</p><p><a href=\"/index.html\">← Home</a></p></section>"
+    )
+    (DIST / "index.html").write_text(page(name, "index.html", home, ("eggs.js",), lede=markdown(site["pitch"]) + easter_eggs()))
+    (DIST / "projects.html").write_text(page(f"Projects · {name}", "projects.html", directory, ("directory.js",), lede="<h1>Projects</h1>"))
+    (DIST / "blog.html").write_text(page(f"Mini blog · {name}", "blog.html", about, ("blog.js",), lede='<h1><a href="blog.html">Mini blog</a></h1>'))
+    (DIST / "404.html").write_text(page(f"404 · {name}", "", not_found, root="/", lede="<h1>Page not found</h1>"))
     print(f"built {DIST} ({len(projects)} projects)")
 
 
