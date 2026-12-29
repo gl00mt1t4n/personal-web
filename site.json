@@ -14,7 +14,7 @@
     "404": "Any missing page. It dies out by Conway's rules."
   },
   "home": [
-    "siphon", "hexorcist", "satz", "ttyworld", "nibble", "mathtracer", "shunt", "jaeger", "wikaipedia", "gl00m-studio"
+    "bloodspark", "siphon", "hexorcist", "satz", "ttyworld", "nibble", "mathtracer", "shunt", "jaeger", "wikaipedia"
   ],
   "about": [
     "I play fingerstyle guitar on a semi-acoustic Fender.",
@@ -43,6 +43,27 @@
         "Kafka",
         "Protobuf",
         "Shadow traffic"
+      ]
+    },
+    {
+      "org": "BloodSpark",
+      "role": "Core Maintainer",
+      "place": "Open Source",
+      "when": "2026 –",
+      "summary": "Pure-Blood tensor, autograd, and neural-net library",
+      "points": [
+        {
+          "text": "0 heap allocs/step arena autograd + AVX2 6×16 FMA matmul",
+          "links": {
+            "repo": "https://github.com/gl00mt1t4n/bloodspark"
+          }
+        },
+        "1.32× faster than PyTorch CPU, 1.67× faster than Rust candle on 1T MNIST"
+      ],
+      "stack": [
+        "Blood",
+        "AVX2 SIMD",
+        "Autograd"
       ]
     },
     {
@@ -113,6 +134,19 @@
     }
   ],
   "projects": [
+    {
+      "id": "bloodspark",
+      "name": "BloodSpark",
+      "year": 2026,
+      "status": "shipped",
+      "group": "current",
+      "tagline": "pure-Blood tensor, autograd, and neural-net library",
+      "blurb": "Standalone tensor, reverse-mode autograd, and neural-network library in Blood with zero Python, C, or external BLAS dependencies. Arena-scoped O(1) per-step reclamation gives zero-heap-alloc training steps backed by AVX2 6×16 FMA kernels.",
+      "metric": "5-epoch 1T MNIST in 5.21s (97.3% acc): 1.32× faster than PyTorch CPU, 1.67× vs Rust candle.",
+      "stack": ["Blood", "AVX2 SIMD", "Autograd"],
+      "tags": ["systems", "ml"],
+      "links": {"GitHub": "https://github.com/gl00mt1t4n/bloodspark"}
+    },
     {
       "id": "siphon",
       "name": "Siphon",
